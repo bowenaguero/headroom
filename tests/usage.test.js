@@ -4,7 +4,7 @@
 import System from 'system';
 
 import {
-    crossedThresholds, elapsedFraction, formatCountdown, formatMoney,
+    crossedThresholds, elapsedFraction, forecast, formatAgo, formatCountdown, formatMoney,
     formatPercent, parseCredentials, parseExtraUsage, parseResetTime,
     parseUsage, parseUtilization, pickOrganization, primaryWindow, severity,
 } from '../headroom@bowenaguero.github.io/lib/usage.js';
@@ -183,6 +183,28 @@ test('pickOrganization', () => {
     eq(pickOrganization(orgs, 'missing').uuid, 'b');
     eq(pickOrganization([{uuid: 'x'}]).uuid, 'x');
     eq(pickOrganization([]), null);
+});
+
+test('forecast', () => {
+    const at = h => new Date(NOW.getTime() + h * 3600e3);
+    // 2.5h into a 5h window at 80%: runs out in ~37.5 min.
+    const hot = forecast({percent: 80, resetsAt: at(2.5)}, 5, NOW);
+    eq(hot.state, 'hot');
+    eq(Math.round((hot.hitsLimitAt - NOW) / 60000), 38);
+    eq(forecast({percent: 40, resetsAt: at(2.5)}, 5, NOW).state, 'steady');
+    eq(forecast({percent: 10, resetsAt: at(2.5)}, 5, NOW).state, 'cool');
+    eq(forecast({percent: 0, resetsAt: at(2.5)}, 5, NOW).state, 'cool');
+    eq(forecast({percent: 100, resetsAt: at(2.5)}, 5, NOW).state, 'limited');
+    eq(forecast({percent: 50, resetsAt: null}, 5, NOW), null);
+    eq(forecast({percent: 50, resetsAt: at(-1)}, 5, NOW), null);
+    eq(forecast({percent: 50, resetsAt: at(6)}, 5, NOW), null);
+});
+
+test('formatAgo', () => {
+    const ago = m => new Date(NOW.getTime() - m * 60000);
+    eq([0.5, 4, 59, 61, 60 * 30].map(m => formatAgo(ago(m), NOW)),
+        ['just now', '4 min ago', '59 min ago', '1 h ago', '1 d ago']);
+    eq(formatAgo(null, NOW), '');
 });
 
 print(`\n${passes} passed, ${failures} failed`);

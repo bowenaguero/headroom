@@ -1,0 +1,45 @@
+name: Release
+
+# Push a tag like v0.2.0 to build the extension zip and publish a GitHub
+# release. The zip is the same file you upload to extensions.gnome.org.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GJS and GNOME libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 gir1.2-secret-1 libglib2.0-bin zip
+
+      - name: Check the tag matches metadata.json
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have=$(python3 -c "import json; print(json.load(open('headroom@bowenaguero.github.io/metadata.json'))['version-name'])")
+          if [ "$want" != "$have" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version-name $have in metadata.json"
+            exit 1
+          fi
+
+      - name: Test
+        run: make test
+
+      - name: Build zip
+        run: make pack
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            dist/headroom@bowenaguero.github.io.shell-extension.zip \
+            --title "Headroom $GITHUB_REF_NAME" \
+            --generate-notes

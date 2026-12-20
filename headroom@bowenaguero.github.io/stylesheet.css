@@ -1,63 +1,266 @@
+/*
+ * Headroom
+ *
+ * Colors are picked to read on both the dark and the light shell styles:
+ * tracks and dividers are neutral grey at low opacity, text uses the theme's
+ * own color, and accents are mid-tone.
+ *
+ * Accent scale:  teal (plenty left) -> amber -> tangerine -> rose (almost out)
+ */
+
+/* ---- Top bar ---------------------------------------------------------- */
+
+.headroom-panel {
+  spacing: 6px;
+}
+
+.headroom-panel-ring {
+  -headroom-ring-width: 2.6px;
+}
+
 .headroom-panel-label {
-  padding-left: 4px;
+  font-weight: 600;
   font-feature-settings: "tnum";
+}
+
+.headroom-panel-ring.headroom-warn { -headroom-fill-color: #f5c451; }
+.headroom-panel-ring.headroom-high { -headroom-fill-color: #ff9d5c; }
+.headroom-panel-ring.headroom-critical { -headroom-fill-color: #ff6b81; }
+.headroom-panel-label.headroom-warn { color: #f5c451; }
+.headroom-panel-label.headroom-high { color: #ff9d5c; }
+.headroom-panel-label.headroom-critical { color: #ff6b81; }
+
+/* ---- Menu ------------------------------------------------------------- */
+
+.headroom-card {
+  min-width: 340px;
+  padding: 6px 14px 4px 14px;
+  spacing: 14px;
 }
 
 .headroom-header {
-  font-weight: bold;
+  spacing: 8px;
 }
 
-.headroom-error {
-  color: #f66151;
-  max-width: 260px;
+.headroom-wordmark {
+  font-weight: 800;
+  font-size: 1.05em;
+  letter-spacing: 0.3px;
 }
 
-.headroom-row-box {
-  spacing: 4px;
-  min-width: 240px;
+.headroom-pill {
+  font-size: 0.78em;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  color: #26a69a;
+  background-color: rgba(38, 166, 154, 0.16);
 }
 
-.headroom-row-title {
-  font-weight: bold;
+.headroom-icon-button {
+  padding: 7px;
+  border-radius: 99px;
+  transition-duration: 150ms;
 }
 
-.headroom-row-value {
+.headroom-icon-button:hover {
+  background-color: rgba(127, 127, 127, 0.18);
+}
+
+.headroom-icon-button:active,
+.headroom-icon-button:focus {
+  background-color: rgba(127, 127, 127, 0.28);
+}
+
+.headroom-icon-button-icon {
+  icon-size: 16px;
+}
+
+/* Hero */
+
+.headroom-hero {
+  spacing: 18px;
+  padding: 6px 4px 4px 4px;
+}
+
+.headroom-hero-ring {
+  -headroom-ring-width: 10px;
+  -headroom-track-color: rgba(127, 127, 127, 0.2);
+  -headroom-marker-color: rgba(200, 200, 200, 0.9);
+  -headroom-fill-color: #26a69a;
+}
+
+.headroom-hero-ring.headroom-warn { -headroom-fill-color: #e8a317; }
+.headroom-hero-ring.headroom-high { -headroom-fill-color: #f0773a; }
+.headroom-hero-ring.headroom-critical { -headroom-fill-color: #e5455f; }
+
+.headroom-hero-value {
+  font-size: 1.9em;
+  font-weight: 800;
   font-feature-settings: "tnum";
 }
 
-.headroom-row-detail,
+.headroom-hero-unit {
+  font-size: 0.8em;
+  font-weight: 600;
+}
+
+.headroom-hero-info {
+  spacing: 3px;
+}
+
+.headroom-eyebrow {
+  font-size: 0.78em;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #26a69a;
+}
+
+.headroom-hero-reset {
+  font-size: 1.15em;
+  font-weight: 700;
+}
+
+.headroom-dim {
+  font-size: 0.88em;
+  color: rgba(127, 127, 127, 1);
+}
+
+.headroom-chip {
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
+.headroom-chip-cool { color: #26a69a; background-color: rgba(38, 166, 154, 0.16); }
+.headroom-chip-steady { color: #3c8ce7; background-color: rgba(60, 140, 231, 0.16); }
+.headroom-chip-hot { color: #e8a317; background-color: rgba(232, 163, 23, 0.18); }
+.headroom-chip-limited { color: #e5455f; background-color: rgba(229, 69, 95, 0.18); }
+
+/* Message state */
+
+.headroom-message {
+  spacing: 6px;
+  padding: 14px 8px 10px 8px;
+}
+
+.headroom-message-icon {
+  icon-size: 40px;
+  color: #26a69a;
+  margin-bottom: 4px;
+}
+
+.headroom-message-title {
+  font-weight: 800;
+  font-size: 1.05em;
+}
+
+.headroom-message-body {
+  font-size: 0.9em;
+  text-align: center;
+  color: rgba(127, 127, 127, 1);
+  width: 300px;
+}
+
+.headroom-message-button {
+  margin-top: 8px;
+  padding: 6px 16px;
+  border-radius: 99px;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #26a69a;
+}
+
+.headroom-message-button:hover,
+.headroom-message-button:focus {
+  background-color: #2bbbad;
+}
+
+/* Weekly limits and extra usage */
+
+.headroom-details {
+  spacing: 8px;
+  padding: 12px 4px 0 4px;
+  border-top: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.headroom-section-head {
+  margin-top: 2px;
+}
+
+.headroom-section-title {
+  font-size: 0.78em;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: rgba(127, 127, 127, 1);
+}
+
+.headroom-limits {
+  spacing: 9px;
+}
+
+.headroom-limit-row {
+  spacing: 12px;
+}
+
+.headroom-limit-name {
+  min-width: 82px;
+  font-weight: 600;
+}
+
+.headroom-limit-value {
+  font-weight: 600;
+  font-feature-settings: "tnum";
+  text-align: right;
+}
+
+.headroom-meter {
+  border-radius: 99px;
+  background-color: rgba(127, 127, 127, 0.2);
+}
+
+.headroom-meter-fill {
+  border-radius: 99px;
+  background-color: #26a69a;
+}
+
+.headroom-meter-fill.headroom-warn { background-color: #e8a317; }
+.headroom-meter-fill.headroom-high { background-color: #f0773a; }
+.headroom-meter-fill.headroom-critical { background-color: #e5455f; }
+
+.headroom-meter-tick {
+  border-radius: 1px;
+  background-color: rgba(127, 127, 127, 0.85);
+}
+
+/* Footer */
+
 .headroom-footer {
-  font-size: smaller;
-  color: #9a9996;
+  spacing: 7px;
+  padding: 10px 4px 2px 4px;
+  border-top: 1px solid rgba(127, 127, 127, 0.18);
 }
 
-.headroom-bar-track {
-  background-color: rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
+.headroom-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
 }
 
-.headroom-bar-fill {
-  background-color: #62a0ea;
-  border-radius: 3px;
+.headroom-status-live { background-color: #26a69a; }
+.headroom-status-error { background-color: #e8a317; }
+
+.headroom-link {
+  font-size: 0.88em;
+  font-weight: 700;
+  color: #26a69a;
+  padding: 3px 8px;
+  border-radius: 99px;
 }
 
-.headroom-bar-marker {
-  background-color: rgba(255, 255, 255, 0.7);
+.headroom-link:hover,
+.headroom-link:focus {
+  background-color: rgba(38, 166, 154, 0.14);
 }
-
-.headroom-bar-marker.headroom-marker-ahead {
-  background-color: #f8e45c;
-}
-
-/* Severity: applies to bar fills, the panel label and the panel icon. */
-.headroom-bar-fill.headroom-ok { background-color: #57e389; }
-.headroom-bar-fill.headroom-warn { background-color: #f8e45c; }
-.headroom-bar-fill.headroom-high { background-color: #ffa348; }
-.headroom-bar-fill.headroom-critical { background-color: #f66151; }
-
-.headroom-panel-label.headroom-warn,
-.system-status-icon.headroom-warn { color: #f8e45c; }
-.headroom-panel-label.headroom-high,
-.system-status-icon.headroom-high { color: #ffa348; }
-.headroom-panel-label.headroom-critical,
-.system-status-icon.headroom-critical { color: #f66151; }

@@ -81,11 +81,17 @@ export class UsageClient {
         const credsFile = this._credentialsFile();
         if (credsFile.query_exists(null))
             return this._fetchWithClaudeCode(cancellable);
-        const key = await lookupSessionKey(cancellable);
+        let key = null;
+        try {
+            key = await lookupSessionKey(cancellable);
+        } catch (e) {
+            // No keyring running is the same as no key saved here.
+            console.warn(`Headroom: could not read the keyring: ${e.message}`);
+        }
         if (key)
             return this._fetchWithSessionKey(key, cancellable);
         throw new UsageError(
-            'Not signed in. Log in to Claude Code, or add a claude.ai session key in Headroom’s preferences.',
+            'Log in to Claude Code on this computer, or add a claude.ai session key in Preferences.',
             {auth: true});
     }
 
@@ -127,7 +133,12 @@ export class UsageClient {
     }
 
     async _requireSessionKey() {
-        const key = await lookupSessionKey(null);
+        let key;
+        try {
+            key = await lookupSessionKey(null);
+        } catch (e) {
+            throw new UsageError(`Couldn’t open your keyring to read the session key (${e.message}).`, {auth: true});
+        }
         if (!key) {
             throw new UsageError(
                 'No claude.ai session key saved. Add one in Headroom’s preferences.',
