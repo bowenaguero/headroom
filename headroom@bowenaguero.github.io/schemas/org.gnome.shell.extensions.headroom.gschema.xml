@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="headroom">
+  <schema id="org.gnome.shell.extensions.headroom" path="/org/gnome/shell/extensions/headroom/">
+    <key name="auth-source" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="claude-code"/>
+        <choice value="session-key"/>
+      </choices>
+      <default>'auto'</default>
+      <summary>Where to get credentials</summary>
+      <description>auto uses the Claude Code login when there is one and falls back to a saved claude.ai session key.</description>
+    </key>
+    <key name="claude-config-dir" type="s">
+      <default>''</default>
+      <summary>Claude Code configuration folder</summary>
+      <description>Folder that holds .credentials.json. Empty means $CLAUDE_CONFIG_DIR or ~/.claude.</description>
+    </key>
+    <key name="organization-id" type="s">
+      <default>''</default>
+      <summary>claude.ai organization</summary>
+      <description>Organization whose usage is shown when signed in with a session key. Filled in automatically.</description>
+    </key>
+    <key name="session-key-revision" type="u">
+      <default>0</default>
+      <summary>Session key revision</summary>
+      <description>Bumped by the preferences when the session key in the keyring changes, so the indicator refreshes.</description>
+    </key>
+    <key name="refresh-interval" type="u">
+      <range min="60" max="3600"/>
+      <default>300</default>
+      <summary>Refresh interval in seconds</summary>
+    </key>
+    <key name="panel-mode" type="s">
+      <choices>
+        <choice value="icon-and-percent"/>
+        <choice value="percent"/>
+        <choice value="icon"/>
+      </choices>
+      <default>'icon-and-percent'</default>
+      <summary>What the top bar shows</summary>
+    </key>
+    <key name="show-remaining" type="b">
+      <default>false</default>
+      <summary>Show what is left instead of what is used</summary>
+    </key>
+    <key name="show-models" type="b">
+      <default>true</default>
+      <summary>Show per-model weekly limits in the menu</summary>
+    </key>
+    <key name="color-indicator" type="b">
+      <default>true</default>
+      <summary>Color the indicator as usage rises</summary>
+    </key>
+    <key name="notifications-enabled" type="b">
+      <default>true</default>
+      <summary>Notify when usage crosses a threshold</summary>
+    </key>
+    <key name="notify-thresholds" type="ai">
+      <default>[75, 90, 95]</default>
+      <summary>Usage percentages that trigger a notification</summary>
+    </key>
+  </schema>
+</schemalist>
