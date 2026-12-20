@@ -45,7 +45,9 @@ gnome-extensions uninstall headroom@bowenaguero.github.io
 
 ## Making a release (maintainers)
 
-1. Bump `version-name` in `headroom@bowenaguero.github.io/metadata.json`.
-2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
-3. The Release workflow tests, builds the zip and publishes a GitHub release.
+1. Bump `version-name` in `headroom@bowenaguero.github.io/metadata.json` and merge it.
+2. Create the release, either way:
+   - On GitHub: **Releases → Draft a new release**, type a new tag such as `v0.2.0` targeting `main`, and publish.
+   - From a terminal: `git tag v0.2.0 && git push origin v0.2.0`.
+3. The Release workflow tests, builds the zip and attaches it to the release.
 4. Upload the same zip at https://extensions.gnome.org/upload/ to publish or update the extensions.gnome.org listing.
