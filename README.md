@@ -110,9 +110,6 @@ It downloads the latest release, installs it for your user, and turns it on. GNO
 
 To update, run the same command again.
 
-> [!NOTE]
-> The one-line install needs the repository to be public and a release to be published. Until then, use the release zip or install from source below.
-
 ### From a release zip
 
 1. Download `headroom@bowenaguero.github.io.shell-extension.zip` from the [latest release](https://github.com/bowenaguero/headroom/releases/latest).
