@@ -9,15 +9,33 @@
 See how much of your session and weekly limits you have left, when they reset,<br>
 and get a heads-up before you run out.
 
-[![GNOME Shell 45–49](https://img.shields.io/badge/GNOME%20Shell-45%E2%80%9349-4a86cf?logo=gnome&logoColor=white)](#requirements)
+[![Latest release](https://img.shields.io/github/v/release/bowenaguero/headroom?label=release&color=26a269)](https://github.com/bowenaguero/headroom/releases/latest)
+[![GNOME Shell 45–49](https://img.shields.io/badge/GNOME%20Shell-45%E2%80%9349-4a86cf?logo=gnome&logoColor=white)](#install)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ec27e)](LICENSE)
 [![CI](https://github.com/bowenaguero/headroom/actions/workflows/ci.yml/badge.svg)](https://github.com/bowenaguero/headroom/actions/workflows/ci.yml)
-
-[Install](#install) · [Sign in](#sign-in) · [Preferences](#preferences) · [FAQ](#faq) · [Contributing](#contributing)
 
 <br>
 
 <img src="docs/menu.png" alt="Headroom's menu open from the top bar: a ring showing the current session at 78% used, resetting in 1 hour 30 minutes, a warning that it runs out in about 59 minutes at this pace, then weekly limits for all models, Fable and Opus, and extra usage spend this month" width="420">
+
+<br>
+
+**Install in one line**
+
+</div>
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bowenaguero/headroom/main/scripts/install.sh | bash
+```
+
+<div align="center">
+
+<sub>Works on GNOME 45 to 49. Signed in to Claude Code? There's nothing else to set up.<br>
+Prefer a zip or building from source? See <a href="#install">all install options</a>.</sub>
+
+<br>
+
+[Features](#features) · [Install](#install) · [Sign in](#sign-in) · [Preferences](#preferences) · [FAQ](#faq) · [Contributing](#contributing)
 
 </div>
 
@@ -25,9 +43,32 @@ and get a heads-up before you run out.
 
 ## Why Headroom
 
-Claude plans meter your usage in rolling windows: a 5-hour session, a weekly limit, and on some plans separate weekly limits per model. Checking them means opening a browser tab in the middle of your work. Headroom puts the number you care about in the top bar as a small ring that fills and changes color as it climbs. It works out whether you'll run out before the window resets, and tells you before you hit the ceiling, so a limit never takes you by surprise.
+Claude plans meter your usage in rolling windows: a 5-hour session, a weekly limit, and on some plans a separate weekly limit per model. Checking them means leaving your work for a browser tab.
 
-It works with the Claude Code login you already have, with nothing to configure.
+Headroom keeps the number you care about in the top bar, works out whether you'll run out before the window resets, and warns you before you hit the ceiling. A limit never takes you by surprise.
+
+<table>
+<tr>
+<td width="33%" align="center" valign="top">
+
+**1. Install**<br>
+<sub>Run the one-liner above. It downloads the latest release and turns it on.</sub>
+
+</td>
+<td width="33%" align="center" valign="top">
+
+**2. Sign in**<br>
+<sub>Nothing to do if you use Claude Code. Otherwise, paste a claude.ai session key.</sub>
+
+</td>
+<td width="33%" align="center" valign="top">
+
+**3. Glance**<br>
+<sub>Watch the ring in your top bar. Click it for every limit, reset and forecast.</sub>
+
+</td>
+</tr>
+</table>
 
 ## Features
 
@@ -90,30 +131,27 @@ Talks only to Anthropic, over HTTPS. No telemetry, no analytics, no third partie
 </tr>
 </table>
 
-## Requirements
-
-- **GNOME Shell 45, 46, 47, 48 or 49**, on Wayland or X11
-- **A Claude plan with usage limits**, such as Pro or Max, signed in through Claude Code or claude.ai
-- libsoup 3 and libsecret, which ship with GNOME on almost every distribution
-
 ## Install
 
-### Quick install
+You need **GNOME Shell 45 to 49** (Wayland or X11) and a **Claude plan with usage limits**, such as Pro or Max. libsoup 3 and libsecret, which Headroom also uses, ship with GNOME on almost every distribution.
 
-Run this in a terminal:
+### One-line install <sub><sup>recommended</sup></sub>
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/bowenaguero/headroom/main/scripts/install.sh | bash
 ```
 
-It downloads the latest release, installs it for your user, and turns it on. GNOME only loads new extensions at login, so if the ring doesn't appear in your top bar right away, log out and back in.
+The [install script](scripts/install.sh) checks your GNOME version, downloads the [latest release](https://github.com/bowenaguero/headroom/releases/latest), installs it for your user, and turns it on. Nothing is installed system-wide, and it never asks for `sudo`.
 
-To update, run the same command again.
+> [!TIP]
+> GNOME only loads new extensions at login. If the ring doesn't appear in your top bar right away, log out and back in.
 
-> [!NOTE]
-> The one-line install needs the repository to be public and a release to be published. Until then, use the release zip or install from source below.
+**To update,** run the same command again.
 
-### From a release zip
+<details>
+<summary><b>Install from a release zip</b></summary>
+
+<br>
 
 1. Download `headroom@bowenaguero.github.io.shell-extension.zip` from the [latest release](https://github.com/bowenaguero/headroom/releases/latest).
 2. Install it and turn it on:
@@ -125,7 +163,12 @@ To update, run the same command again.
 
 3. Log out and back in. You can also turn it on in the **Extensions** app.
 
-### From source
+</details>
+
+<details>
+<summary><b>Install from source</b></summary>
+
+<br>
 
 ```bash
 git clone https://github.com/bowenaguero/headroom.git
@@ -135,13 +178,20 @@ make install
 
 To update, run `git pull` and `make install` again, then log out and back in.
 
-### Uninstall
+</details>
+
+<details>
+<summary><b>Uninstall</b></summary>
+
+<br>
 
 ```bash
 gnome-extensions uninstall headroom@bowenaguero.github.io
 ```
 
-More install details, including how releases are made, are in [docs/install.md](docs/install.md).
+</details>
+
+More install details are in [docs/install.md](docs/install.md).
 
 ## Sign in
 
@@ -239,6 +289,15 @@ gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom notify-
 <br>
 
 No. Headroom is an independent, open source project. It is not affiliated with, endorsed by, or sponsored by Anthropic PBC.
+
+</details>
+
+<details>
+<summary><b>Is it safe to pipe the install script into bash?</b></summary>
+
+<br>
+
+It's a good habit to read a script before you run it. [scripts/install.sh](scripts/install.sh) is about 60 lines: it checks your GNOME version, downloads the release zip from GitHub, and runs `gnome-extensions install` and `enable` as your user. If you'd rather not pipe it, download the zip yourself and follow [Install from a release zip](#install).
 
 </details>
 
