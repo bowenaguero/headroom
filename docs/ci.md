@@ -52,11 +52,11 @@ On pushes to `main`, the weekly scheduled run and manual runs, a **Canary** job 
 
 ## Releases
 
-The **Release** workflow (`release.yml`) runs when a tag like `v0.3.0` is pushed:
+The **Release** workflow (`release.yml`) runs when a tag like `v0.3.0` is pushed, or when a release with such a tag is published from the GitHub web UI (Releases → Draft a new release, targeting `main`):
 
 1. **Check the tag**: the tag must equal `v` + `version-name` in `metadata.json`, and the tagged commit must be on `main`.
 2. **CI**: the full CI workflow above runs against the tagged commit.
-3. **Publish**: takes the exact zip CI tested (not a rebuild), writes `SHA256SUMS`, attests build provenance (public repositories only), and creates the GitHub release. The release notes are the matching `## [x.y.z]` section of `CHANGELOG.md` when there is one, followed by GitHub's generated notes grouped by pull request label (`.github/release.yml`).
+3. **Publish**: takes the exact zip CI tested (not a rebuild), writes `SHA256SUMS`, attests build provenance (public repositories only), and creates the GitHub release, or attaches the files to it if you drafted it on GitHub (your notes are kept). The release notes are the matching `## [x.y.z]` section of `CHANGELOG.md` when there is one, followed by GitHub's generated notes grouped by pull request label (`.github/release.yml`).
 4. **Upload to extensions.gnome.org** (optional, below).
 
 Users can check a download with:

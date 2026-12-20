@@ -1,18 +1,24 @@
 name: Release
 
-# Push a tag like v0.3.0 (matching version-name in metadata.json) from main.
-# This runs the full CI pipeline, then publishes a GitHub release with the
-# extension zip, its SHA-256 checksum and a build provenance attestation. The
+# Push a tag like v0.3.0 (matching version-name in metadata.json) from main,
+# or publish a release with such a tag from the GitHub web UI. This runs the
+# full CI pipeline, then attaches the extension zip, its SHA-256 checksum and
+# a build provenance attestation to the release (creating it if needed). The
 # zip is the exact file to upload to extensions.gnome.org; set it up to upload
 # automatically with the optional ego-upload job below.
 on:
   push:
     tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  release:
+    types: [published]
 
 permissions: {}
 
+# A release published on GitHub also pushes its tag, so both events can fire
+# for one version. They queue behind each other, and the second one re-uploads
+# byte-identical files (the build is reproducible).
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -101,17 +107,22 @@ jobs:
             echo '```'
           } >> dist/notes.md
 
-      - name: Create the GitHub release
+      - name: Create or update the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            "dist/$UUID.shell-extension.zip" dist/SHA256SUMS \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Headroom $GITHUB_REF_NAME" \
-            --notes-file dist/notes.md \
-            --generate-notes \
-            --verify-tag
+          assets=("dist/$UUID.shell-extension.zip" dist/SHA256SUMS)
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # Drafted on GitHub: keep the notes the maintainer wrote.
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Headroom $GITHUB_REF_NAME" \
+              --notes-file dist/notes.md \
+              --generate-notes \
+              --verify-tag
+          fi
 
       - name: Summary
         run: |
@@ -132,7 +143,9 @@ jobs:
     # EGO_PASSWORD secrets to it, and set the repository variable
     # EGO_UPLOAD=true. Uses `gnome-extensions upload`, new in GNOME 49.
     name: Upload to extensions.gnome.org
-    if: vars.EGO_UPLOAD == 'true'
+    # Only for the tag push, so a release published on GitHub (which fires
+    # both events) is uploaded once.
+    if: vars.EGO_UPLOAD == 'true' && github.event_name == 'push'
     needs: publish
     runs-on: ubuntu-24.04
     timeout-minutes: 15
