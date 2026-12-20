@@ -1,45 +1,166 @@
 name: Release
 
-# Push a tag like v0.2.0 to build the extension zip and publish a GitHub
-# release. The zip is the same file you upload to extensions.gnome.org.
+# Push a tag like v0.3.0 (matching version-name in metadata.json) from main.
+# This runs the full CI pipeline, then publishes a GitHub release with the
+# extension zip, its SHA-256 checksum and a build provenance attestation. The
+# zip is the exact file to upload to extensions.gnome.org; set it up to upload
+# automatically with the optional ego-upload job below.
 on:
   push:
-    tags: ['v*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
-permissions:
-  contents: write
+permissions: {}
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  UUID: headroom@bowenaguero.github.io
 
 jobs:
-  release:
+  preflight:
+    name: Check the tag
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Install GJS and GNOME libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 gir1.2-secret-1 libglib2.0-bin zip
+      - name: Tag matches version-name in metadata.json
+        run: python3 scripts/ci/validate.py --tag "$GITHUB_REF_NAME"
 
-      - name: Check the tag matches metadata.json
+      - name: Tagged commit is on main
         run: |
-          want="${GITHUB_REF_NAME#v}"
-          have=$(python3 -c "import json; print(json.load(open('headroom@bowenaguero.github.io/metadata.json'))['version-name'])")
-          if [ "$want" != "$have" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match version-name $have in metadata.json"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME points at a commit that is not on main. Tag a commit from main."
             exit 1
           fi
 
-      - name: Test
-        run: make test
+  ci:
+    name: CI
+    needs: preflight
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
 
-      - name: Build zip
-        run: make pack
+  publish:
+    name: Publish GitHub release
+    needs: ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: release
+      url: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}
+    permissions:
+      contents: write      # create the release
+      id-token: write      # sign the provenance attestation
+      attestations: write  # store the provenance attestation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Publish release
+      # The same bytes the CI jobs tested, not a fresh build.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-zip
+          path: dist
+
+      - name: Checksums
+        working-directory: dist
+        run: |
+          sha256sum "$UUID.shell-extension.zip" > SHA256SUMS
+          cat SHA256SUMS
+
+      - name: Attest build provenance
+        # Attestations need a public repository (or GitHub Enterprise Cloud).
+        if: ${{ !github.event.repository.private }}
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/${{ env.UUID }}.shell-extension.zip
+
+      - name: Release notes
+        run: |
+          python3 scripts/ci/release-notes.py "$GITHUB_REF_NAME" > dist/notes.md
+          {
+            echo
+            echo '### Install'
+            echo
+            echo 'Run the installer, or download the zip below and run `gnome-extensions install --force` on it. See the README for details.'
+            echo
+            echo '### Verify'
+            echo
+            echo '```sh'
+            echo "sha256sum -c SHA256SUMS"
+            echo "gh attestation verify $UUID.shell-extension.zip --repo $GITHUB_REPOSITORY"
+            echo '```'
+          } >> dist/notes.md
+
+      - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" \
-            dist/headroom@bowenaguero.github.io.shell-extension.zip \
+            "dist/$UUID.shell-extension.zip" dist/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
             --title "Headroom $GITHUB_REF_NAME" \
-            --generate-notes
+            --notes-file dist/notes.md \
+            --generate-notes \
+            --verify-tag
+
+      - name: Summary
+        run: |
+          {
+            echo "### Headroom $GITHUB_REF_NAME released"
+            echo
+            echo "- Release: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$GITHUB_REF_NAME"
+            echo "- extensions.gnome.org: upload \`$UUID.shell-extension.zip\` at https://extensions.gnome.org/upload/ (or enable the ego-upload job)"
+            echo
+            echo '```'
+            cat dist/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  ego-upload:
+    # Optional. To turn it on: create an "extensions-gnome-org" environment
+    # (ideally with yourself as a required reviewer), add EGO_USERNAME and
+    # EGO_PASSWORD secrets to it, and set the repository variable
+    # EGO_UPLOAD=true. Uses `gnome-extensions upload`, new in GNOME 49.
+    name: Upload to extensions.gnome.org
+    if: vars.EGO_UPLOAD == 'true'
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: extensions-gnome-org
+      url: https://extensions.gnome.org/extension-upload/
+    permissions:
+      contents: read
+    container:
+      # Pinned by digest: this job handles the extensions.gnome.org password.
+      image: ubuntu:26.04@sha256:a8417def3fc37c2d8cf513fe69ef871d415a45a27847779fae461c5047710edd
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-zip
+          path: dist
+
+      - name: Install gnome-extensions
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends ca-certificates gnome-shell
+          gnome-extensions help upload >/dev/null
+
+      - name: Upload
+        env:
+          EGO_USERNAME: ${{ secrets.EGO_USERNAME }}
+          EGO_PASSWORD: ${{ secrets.EGO_PASSWORD }}
+        run: |
+          printf '%s' "$EGO_PASSWORD" | gnome-extensions upload \
+            --user "$EGO_USERNAME" --password-file - --accept-tos \
+            "dist/$UUID.shell-extension.zip"

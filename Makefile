@@ -4,7 +4,12 @@ DIST := dist
 ZIP := $(DIST)/$(UUID).shell-extension.zip
 INSTALL_DIR := $(HOME)/.local/share/gnome-shell/extensions/$(UUID)
 
-.PHONY: all schemas test lint pack install link uninstall clean
+# Zip timestamps come from the last commit, so the same commit always packs to
+# the same bytes. Override SOURCE_DATE_EPOCH to pin another time.
+SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null || date +%s)
+FILES := metadata.json extension.js prefs.js stylesheet.css $(wildcard $(SRC)/lib/*.js) $(wildcard $(SRC)/schemas/*.gschema.xml)
+
+.PHONY: all schemas test lint validate check pack install link uninstall clean
 
 all: schemas
 
@@ -16,13 +21,25 @@ test:
 	gjs -m tests/api.test.js
 
 lint:
-	npx --yes eslint@10 .
+	@[ -d node_modules ] || npm ci --no-audit --no-fund
+	npx eslint .
+
+validate: schemas
+	python3 scripts/ci/validate.py
+
+# Everything CI runs on a pull request, except the GNOME Shell smoke tests.
+check: lint validate test pack
+	python3 scripts/ci/validate.py --zip $(ZIP)
 
 pack:
 	@command -v zip >/dev/null || { echo "zip is required"; exit 1; }
-	mkdir -p $(DIST)
-	rm -f $(ZIP)
-	cd $(SRC) && zip -qr ../$(ZIP) metadata.json extension.js prefs.js stylesheet.css lib schemas/*.gschema.xml
+	rm -rf $(DIST)/stage $(ZIP)
+	mkdir -p $(DIST)/stage
+	cd $(SRC) && cp --parents $(patsubst $(SRC)/%,%,$(FILES)) $(CURDIR)/$(DIST)/stage/
+	find $(DIST)/stage -exec touch -h -d @$(SOURCE_DATE_EPOCH) {} +
+	find $(DIST)/stage -type d -exec chmod 755 {} + && find $(DIST)/stage -type f -exec chmod 644 {} +
+	cd $(DIST)/stage && find . -type f | sed 's|^\./||' | LC_ALL=C sort | TZ=UTC zip -q -X -D -@ ../$(notdir $(ZIP))
+	rm -rf $(DIST)/stage
 	@echo "Built $(ZIP)"
 
 install: pack

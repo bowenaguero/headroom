@@ -4,36 +4,205 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+  schedule:
+    # Weekly, to catch breakage from new distribution packages or a new GNOME
+    # release even when nothing in this repository changed.
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+  # The release workflow runs this whole pipeline before publishing.
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  UUID: headroom@bowenaguero.github.io
 
 jobs:
-  check:
+  lint:
+    name: Lint
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Install GJS and GNOME libraries
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 gir1.2-secret-1 libglib2.0-bin zip
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+          cache: npm
 
-      - name: Lint
-        run: make lint
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: .github/ci-requirements.txt
 
-      - name: Validate settings schema
-        run: glib-compile-schemas --strict --dry-run headroom@bowenaguero.github.io/schemas
+      - name: Install lint tools
+        run: |
+          npm ci --no-audit --no-fund
+          pip install -r .github/ci-requirements.txt
 
-      - name: Validate metadata.json
-        run: python3 -c "import json; json.load(open('headroom@bowenaguero.github.io/metadata.json'))"
+      - name: ESLint
+        run: npx eslint --max-warnings 0 .
 
-      - name: Unit and client tests
-        run: make test
+      - name: ShellCheck
+        run: shellcheck scripts/*.sh scripts/ci/*.sh
+
+      - name: actionlint
+        run: actionlint
+
+      - name: zizmor (workflow security)
+        run: zizmor --format=github .github/workflows
+
+  validate:
+    name: Metadata and schema
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install GLib tools
+        run: sudo apt-get install -y --no-install-recommends libglib2.0-bin
+
+      - name: Compile the settings schema strictly
+        run: glib-compile-schemas --strict --dry-run "$UUID/schemas"
+
+      - name: Check metadata.json
+        run: python3 scripts/ci/validate.py
+
+      - name: Plan the GNOME test matrix from shell-version
+        id: matrix
+        run: |
+          matrix=$(python3 scripts/ci/validate.py --matrix)
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "Testing on: $matrix"
+
+  build:
+    name: Package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Build the extension zip
         run: make pack
 
-      - name: Check the installer script
-        run: bash -n scripts/install.sh
+      - name: Check the build is reproducible
+        run: |
+          first=$(sha256sum "dist/$UUID.shell-extension.zip" | cut -d' ' -f1)
+          sleep 1
+          make pack >/dev/null
+          second=$(sha256sum "dist/$UUID.shell-extension.zip" | cut -d' ' -f1)
+          echo "sha256: $first"
+          if [ "$first" != "$second" ]; then
+            echo "::error::Two builds of the same commit produced different zips ($first, $second)"
+            exit 1
+          fi
+
+      - name: Check the zip contents
+        run: python3 scripts/ci/validate.py --zip "dist/$UUID.shell-extension.zip"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: extension-zip
+          path: dist/${{ env.UUID }}.shell-extension.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  gnome:
+    name: GNOME ${{ matrix.gnome }}
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.validate.outputs.matrix) }}
+    container:
+      image: ${{ matrix.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-zip
+          path: dist
+
+      - name: Install GJS and GNOME Shell (${{ matrix.image }})
+        run: scripts/ci/install-test-deps.sh
+
+      - name: Unit and client tests
+        run: make test
+
+      - name: Smoke test in a headless GNOME Shell
+        env:
+          GNOME_MAJOR: ${{ matrix.gnome }}
+        run: scripts/ci/gnome-smoke-test.sh "dist/$UUID.shell-extension.zip" "$GNOME_MAJOR"
+
+  canary:
+    # Runs the newest stable GNOME, even one metadata.json does not declare yet,
+    # so a new release's breakage shows up before users report it. Advisory only.
+    name: Canary (newest GNOME)
+    if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    continue-on-error: true
+    container:
+      image: fedora:latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: extension-zip
+          path: dist
+
+      - name: Install GJS and GNOME Shell
+        run: scripts/ci/install-test-deps.sh
+
+      - name: Unit and client tests
+        run: make test
+
+      - name: Smoke test in a headless GNOME Shell
+        env:
+          ALLOW_UNDECLARED_VERSION: '1'
+        run: |
+          major=$(gnome-shell --version | grep -oE '[0-9]+' | head -1)
+          if ! python3 -c "import json,sys; sys.exit(0 if '$major' in json.load(open('$UUID/metadata.json'))['shell-version'] else 1)"; then
+            echo "::notice::GNOME $major is not in shell-version yet. If this job passes, it is probably safe to add."
+          fi
+          scripts/ci/gnome-smoke-test.sh "dist/$UUID.shell-extension.zip"
+
+  # One stable check to require in branch protection, whatever the matrix holds.
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [lint, validate, build, gnome]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check every required job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for r in $RESULTS; do
+            [ "$r" = success ] || { echo "::error::A required job did not succeed ($r)"; exit 1; }
+          done
