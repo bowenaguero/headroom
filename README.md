@@ -346,10 +346,12 @@ Logs from the extension appear in `journalctl -f -o cat /usr/bin/gnome-shell`.
 ```bash
 make test      # unit tests and HTTP client tests (needs gjs and libsoup 3)
 make lint      # ESLint
-make pack      # builds dist/headroom@bowenaguero.github.io.shell-extension.zip
+make validate  # metadata.json and settings schema checks
+make pack      # builds dist/headroom@bowenaguero.github.io.shell-extension.zip (reproducibly)
+make check     # all of the above, plus a check of the zip's contents
 ```
 
-CI runs lint, the schema and metadata checks, and the tests on every pull request.
+CI runs all of these on every pull request, then boots a real headless GNOME Shell for each supported version and checks the extension enables, disables and opens its preferences without errors. See [docs/ci.md](docs/ci.md).
 
 </details>
 
@@ -369,6 +371,7 @@ headroom@bowenaguero.github.io/
 │   └── widgets.js    the ring, bars and other menu widgets
 └── schemas/          GSettings schema
 scripts/install.sh    one-line installer
+scripts/ci/           CI checks and the GNOME Shell smoke test
 tests/                gjs tests
 ```
 

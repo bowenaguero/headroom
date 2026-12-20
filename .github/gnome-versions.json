@@ -1,0 +1,9 @@
+{
+  "_comment": "Container image used to test each GNOME Shell major version. Every version in metadata.json's shell-version must have an entry; CI fails otherwise. Pick a distribution release that ships exactly that GNOME version. End-of-life Fedora releases are fetched from the Fedora archive.",
+  "45": "fedora:39",
+  "46": "ubuntu:24.04",
+  "47": "fedora:41",
+  "48": "debian:13",
+  "49": "fedora:43",
+  "50": "ubuntu:26.04"
+}

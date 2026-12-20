@@ -1,0 +1,4 @@
+# Pinned tools for the CI lint jobs. Dependabot keeps these current.
+actionlint-py==1.7.12.25
+shellcheck-py==0.12.0.1
+zizmor==1.33.1

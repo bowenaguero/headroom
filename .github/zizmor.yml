@@ -1,0 +1,12 @@
+# zizmor (GitHub Actions security linter) settings.
+rules:
+  unpinned-images:
+    ignore:
+      # The GNOME test jobs deliberately track distribution release tags, and
+      # the canary deliberately follows fedora:latest, so that they test what
+      # users actually install.
+      - ci.yml
+  self-repository:
+    # `uses: ./.github/workflows/ci.yml` runs the caller's own revision of CI,
+    # which is what a release needs.
+    disable: true

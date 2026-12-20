@@ -1,0 +1,13 @@
+{
+  "name": "headroom",
+  "private": true,
+  "description": "Development tooling for the Headroom GNOME Shell extension. The extension itself has no npm dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "eslint": "10.17.0"
+  }
+}
