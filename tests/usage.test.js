@@ -7,6 +7,7 @@ import {
     crossedThresholds, elapsedFraction, forecast, formatAgo, formatCountdown, formatMoney,
     formatPercent, parseCredentials, parseExtraUsage, parseResetTime,
     parseUsage, parseUtilization, pickOrganization, primaryWindow, severity,
+    shouldNotifyReset,
 } from '../headroom@bowenaguero.github.io/lib/usage.js';
 
 let failures = 0;
@@ -198,6 +199,43 @@ test('forecast', () => {
     eq(forecast({percent: 50, resetsAt: null}, 5, NOW), null);
     eq(forecast({percent: 50, resetsAt: at(-1)}, 5, NOW), null);
     eq(forecast({percent: 50, resetsAt: at(6)}, 5, NOW), null);
+});
+
+test('forecast says which rate it used', () => {
+    const at = h => new Date(NOW.getTime() + h * 3600e3);
+    eq(forecast({percent: 80, resetsAt: at(2.5)}, 5, NOW).basis, 'average');
+    eq(forecast({percent: 80, resetsAt: at(2.5)}, 5, NOW, null).basis, 'average');
+    eq(forecast({percent: 80, resetsAt: at(2.5)}, 5, NOW, NaN).basis, 'average');
+});
+
+test('forecast with a recent rate uses it instead of the average', () => {
+    const at = h => new Date(NOW.getTime() + h * 3600e3);
+    // Average pace would run out (80% in 2.5h), but usage has stopped.
+    const idle = forecast({percent: 80, resetsAt: at(2.5)}, 5, NOW, 0);
+    eq([idle.state, idle.basis], ['steady', 'recent']);
+    // Average pace is fine (20% in 2.5h), but the last half hour was 40%/h.
+    const burst = forecast({percent: 20, resetsAt: at(2.5)}, 5, NOW, 40);
+    eq([burst.state, burst.basis], ['hot', 'recent']);
+    eq(Math.round((burst.hitsLimitAt - NOW) / 60000), 120);
+    // 10%/h for 2.5h from 60% ends at 85%: lasts.
+    eq(forecast({percent: 60, resetsAt: at(2.5)}, 5, NOW, 10).state, 'steady');
+    // A fresh window that has just started climbing.
+    eq(forecast({percent: 0, resetsAt: at(4.5)}, 5, NOW, 30).state, 'hot');
+    eq(forecast({percent: 0, resetsAt: at(4.5)}, 5, NOW, 0).state, 'cool');
+    eq(forecast({percent: 1, resetsAt: at(4.5)}, 5, NOW, 30).state, 'hot');
+    eq(forecast({percent: 100, resetsAt: at(1)}, 5, NOW, 10).state, 'limited');
+    eq(forecast({percent: 50, resetsAt: null}, 5, NOW, 10), null);
+});
+
+test('shouldNotifyReset needs a high peak and recent news', () => {
+    const ago = h => new Date(NOW.getTime() - h * 3600e3);
+    eq(shouldNotifyReset({peak: 92, last: 92, lastAt: ago(0.1)}, 75, 5, NOW), true);
+    eq(shouldNotifyReset({peak: 75, last: 70, lastAt: ago(0.1)}, 75, 5, NOW), true);
+    eq(shouldNotifyReset({peak: 60, last: 60, lastAt: ago(0.1)}, 75, 5, NOW), false);
+    // The last reading was from long ago (the computer was off for days).
+    eq(shouldNotifyReset({peak: 99, last: 99, lastAt: ago(6)}, 75, 5, NOW), false);
+    eq(shouldNotifyReset({peak: 99, last: 99, lastAt: ago(6)}, 75, 168, NOW), true);
+    eq(shouldNotifyReset(null, 75, 5, NOW), false);
 });
 
 test('formatAgo', () => {

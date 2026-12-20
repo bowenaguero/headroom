@@ -12,17 +12,23 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {UsageClient} from './lib/api.js';
+import {burnRate, emptyHistory, formatRate, recordSample, samplesFor, sparklineSegments} from './lib/history.js';
+import {HistoryStore} from './lib/store.js';
 import {
     crossedThresholds, elapsedFraction, forecast, formatAgo, formatCountdown,
-    formatMoney, primaryWindow, severity,
+    formatMoney, primaryWindow, severity, shouldNotifyReset,
 } from './lib/usage.js';
-import {IconButton, Meter, Ring} from './lib/widgets.js';
+import {IconButton, Meter, Ring, Sparkline} from './lib/widgets.js';
 
 const SESSION_HOURS = 5;
 const WEEK_HOURS = 7 * 24;
 const HERO_RING = 112;
 const PANEL_RING = 15;
 const METER_WIDTH = 150;
+const SPARKLINE_HEIGHT = 44;
+// Readings further apart than this many refresh intervals are not joined by
+// a line in the history chart (the computer slept or was offline).
+const GAP_INTERVALS = 3;
 // Retry sooner than the normal interval after a failure, but not too often.
 const ERROR_RETRY_SECONDS = 60;
 const USAGE_PAGE = 'https://claude.ai/settings/usage';
@@ -93,13 +99,21 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._updatedAt = null;
         this._busy = false;
         this._limitRows = new Map();
+        this._history = emptyHistory();
+        this._historyStore = new HistoryStore();
+        this._historyLoaded = this._historyStore.load().then(h => {
+            this._history = h;
+        });
 
         this._buildPanel();
         this._buildMenu();
 
         this._settingsChangedId = this._settings.connect('changed', (_s, key) => {
             if (['auth-source', 'claude-config-dir', 'session-key-revision'].includes(key)) {
+                // Another account's readings would read as a reset or a spike.
                 this._lastPercents.clear();
+                this._history = emptyHistory();
+                this._historyStore.save(this._history);
                 this.refresh();
             } else if (key === 'refresh-interval') {
                 this._schedule(this._settings.get_uint('refresh-interval'));
@@ -183,6 +197,21 @@ class HeadroomIndicator extends PanelMenu.Button {
         info.add_child(this._chip);
         this._hero.add_child(info);
         card.add_child(this._hero);
+
+        // History of the hero's window, with where it is heading.
+        this._historyBox = box(true, {style_class: 'headroom-history'});
+        const historyHead = box(false, {style_class: 'headroom-section-head'});
+        this._historyTitle = label('', 'headroom-section-title');
+        historyHead.add_child(this._historyTitle);
+        historyHead.add_child(new St.Widget({x_expand: true}));
+        this._historyRate = label('', 'headroom-dim');
+        historyHead.add_child(this._historyRate);
+        this._historyBox.add_child(historyHead);
+        this._sparkline = new Sparkline({style_class: 'headroom-sparkline', x_expand: true, height: SPARKLINE_HEIGHT});
+        this._historyBox.add_child(this._sparkline);
+        this._historyEmpty = label('History fills in as Headroom checks your usage', 'headroom-dim headroom-history-empty');
+        this._historyBox.add_child(this._historyEmpty);
+        card.add_child(this._historyBox);
 
         // Message state: not signed in, offline, first load.
         this._message = box(true, {style_class: 'headroom-message', x_expand: true});
@@ -270,12 +299,14 @@ class HeadroomIndicator extends PanelMenu.Button {
         let nextIn = this._settings.get_uint('refresh-interval');
         try {
             const result = await this._client.fetch(cancellable);
+            await this._historyLoaded;
             if (cancellable.is_cancelled())
                 return;
             this._result = result;
             this._error = null;
             this._updatedAt = new Date();
-            this._maybeNotify(result.usage);
+            const resets = this._recordHistory(result.usage);
+            this._maybeNotify(result.usage, resets);
         } catch (e) {
             if (cancellable.is_cancelled() || e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 return;
@@ -301,10 +332,34 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._refreshButton?.setBusy(busy);
     }
 
-    _maybeNotify(usage) {
+    /**
+     * Logs the session and weekly readings and saves the log.
+     *
+     * @returns {Map<string, object>} windows that reset since the last reading
+     */
+    _recordHistory(usage) {
+        const resets = new Map();
+        const windows = [
+            ['session', usage.session, SESSION_HOURS],
+            ['weekly', usage.weekly, WEEK_HOURS],
+        ];
+        for (const [key, window, hours] of windows) {
+            if (!window)
+                continue;
+            const {history, reset} = recordSample(this._history, key, window, hours);
+            this._history = history;
+            if (reset)
+                resets.set(key, reset);
+        }
+        this._historyStore.save(this._history);
+        return resets;
+    }
+
+    _maybeNotify(usage, resets = new Map()) {
         if (!this._settings.get_boolean('notifications-enabled'))
             return;
         const thresholds = this._settings.get_value('notify-thresholds').deepUnpack();
+        this._maybeNotifyReset(usage, resets, thresholds);
         const windows = [
             ['session', 'session', usage.session],
             ['weekly', 'weekly limit', usage.weekly],
@@ -323,6 +378,27 @@ class HeadroomIndicator extends PanelMenu.Button {
                     `You've used ${top}% of your ${name}.${when ? ` It resets in ${when}.` : ''}`);
             }
             this._lastPercents.set(key, window.percent);
+        }
+    }
+
+    _maybeNotifyReset(usage, resets, thresholds) {
+        if (!this._settings.get_boolean('notify-reset'))
+            return;
+        // "High" means past the lowest alert threshold.
+        const valid = thresholds.filter(t => Number.isFinite(t) && t > 0);
+        const minPeak = valid.length ? Math.min(...valid) : 75;
+        const windows = [
+            ['session', SESSION_HOURS, usage.session,
+                'Your Claude session is fresh again', 'session'],
+            ['weekly', WEEK_HOURS, usage.weekly,
+                'Your weekly Claude limit has reset', 'weekly limit'],
+        ];
+        for (const [key, hours, window, title, name] of windows) {
+            const reset = resets.get(key);
+            if (!window || !shouldNotifyReset(reset, minPeak, hours))
+                continue;
+            Main.notify(title,
+                `You'd used ${Math.round(reset.peak)}% of your ${name}. You're back to ${Math.round(window.percent)}%.`);
         }
     }
 
@@ -374,6 +450,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         const message = this._messageFor(primary);
         this._message.visible = Boolean(message);
         this._hero.visible = !message;
+        this._historyBox.visible = !message;
         this._details.visible = Boolean(usage) && !message;
         if (message) {
             this._messageIcon.icon_name = message.icon;
@@ -384,7 +461,11 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._messageButton.label = message.action ?? '';
             this._messageAction = message.onAction;
         } else {
-            this._renderHero(primary, hours, {showRemaining, colors, animate});
+            const key = primary.label === 'Session' ? 'session' : 'weekly';
+            const samples = samplesFor(this._history, key, hours);
+            const rate = burnRate(samples);
+            this._renderHero(primary, hours, rate, {showRemaining, colors, animate});
+            this._renderHistory(primary, hours, samples, rate, colors);
             this._renderDetails(usage, primary, {showRemaining, colors});
         }
 
@@ -440,7 +521,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         };
     }
 
-    _renderHero(primary, hours, {showRemaining, colors, animate}) {
+    _renderHero(primary, hours, rate, {showRemaining, colors, animate}) {
         const left = Math.max(0, 100 - primary.percent);
         this._heroValue.text = `${Math.round(showRemaining ? left : primary.percent)}%`;
         this._heroUnit.text = showRemaining ? 'left' : 'used';
@@ -454,18 +535,47 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._heroResetAt.text = primary.resetsAt ? `at ${this._formatClock(primary.resetsAt)}` : '';
         this._heroResetAt.visible = Boolean(primary.resetsAt);
 
-        const f = forecast(primary, hours);
+        const f = forecast(primary, hours, new Date(), rate);
         this._chip.visible = Boolean(f);
         if (f) {
+            const pace = f.basis === 'recent' ? 'your current pace' : 'this pace';
             const text = {
                 limited: 'Limit reached',
-                hot: f.hitsLimitAt ? `Runs out in ~${formatCountdown(f.hitsLimitAt)} at this pace` : '',
+                hot: f.hitsLimitAt ? `Runs out in ~${formatCountdown(f.hitsLimitAt)} at ${pace}` : '',
                 steady: 'On pace to last',
                 cool: 'Plenty of headroom',
             }[f.state];
             this._chip.text = text;
             this._chip.style_class = `headroom-chip headroom-chip-${f.state}`;
         }
+    }
+
+    _renderHistory(primary, hours, samples, rate, colors) {
+        const session = primary.label === 'Session';
+        this._historyTitle.text = session ? 'THIS SESSION' : 'THIS WEEK';
+        this._historyRate.text = formatRate(rate, session ? 'hour' : 'day');
+
+        const gapMs = GAP_INTERVALS * this._settings.get_uint('refresh-interval') * 1000;
+        const now = new Date();
+        const segments = sparklineSegments(samples, primary.resetsAt, hours, gapMs, now);
+        const points = segments.reduce((n, seg) => n + seg.length, 0);
+        this._sparkline.visible = points >= 2;
+        this._historyEmpty.visible = points < 2;
+        this._historyRate.visible = points >= 2;
+        if (points < 2)
+            return;
+
+        // Without a reset time the chart ends now, so there is nothing ahead.
+        const nowX = primary.resetsAt ? elapsedFraction(primary.resetsAt, hours, now) : 1;
+        let projection = null;
+        if (rate !== null && rate > 0 && primary.resetsAt && primary.percent < 100) {
+            const remainingH = (primary.resetsAt.getTime() - now.getTime()) / 3600e3;
+            const hoursToLimit = (100 - primary.percent) / rate;
+            const h = Math.min(remainingH, hoursToLimit);
+            projection = [Math.min(1, nowX + h / hours), Math.min(1, (primary.percent + rate * h) / 100)];
+        }
+        this._sparkline.setData(segments, primary.resetsAt ? nowX : -1, projection);
+        setSeverity(this._sparkline, colors ? primary.percent : 0);
     }
 
     _renderDetails(usage, primary, {showRemaining, colors}) {
@@ -572,6 +682,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         }
         this._client?.destroy();
         this._client = null;
+        this._historyStore?.destroy();
+        this._historyStore = null;
         this._settings = null;
         this._interface = null;
         super.destroy();

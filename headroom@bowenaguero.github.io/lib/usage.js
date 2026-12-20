@@ -319,17 +319,22 @@ export function pickOrganization(orgs, current = '') {
 }
 
 /**
- * Forecasts whether a window will run out before it resets, assuming usage
- * continues at the average rate so far.
+ * Forecasts whether a window will run out before it resets.
+ *
+ * With `ratePerHour`, the recent burn rate from the usage history, the
+ * forecast assumes usage keeps climbing at that rate. Without it (history too
+ * thin to say), it assumes usage continues at the average rate so far.
  *
  * @param {{percent: number, resetsAt: Date|null}|null} window usage window
  * @param {number} lengthHours window length in hours
  * @param {Date} [now] current time, for tests
- * @returns {{state: 'limited'|'hot'|'steady'|'cool', hitsLimitAt?: Date}|null}
+ * @param {number|null} [ratePerHour] recent rate in percentage points per hour
+ * @returns {{state: 'limited'|'hot'|'steady'|'cool', hitsLimitAt?: Date, basis?: 'recent'|'average'}|null}
  *   limited: already at 100%; hot: will hit the limit before reset (with the
- *   time it would); steady: will last; cool: well under pace.
+ *   time it would); steady: will last; cool: well under pace. `basis` says
+ *   which rate the forecast used.
  */
-export function forecast(window, lengthHours, now = new Date()) {
+export function forecast(window, lengthHours, now = new Date(), ratePerHour = null) {
     if (!window?.resetsAt)
         return null;
     if (window.percent >= 100)
@@ -339,14 +344,37 @@ export function forecast(window, lengthHours, now = new Date()) {
     const elapsedMs = lengthMs - remainingMs;
     if (remainingMs <= 0 || elapsedMs <= 0 || remainingMs > lengthMs)
         return null;
-    if (window.percent <= 0)
-        return {state: 'cool'};
+    const recent = Number.isFinite(ratePerHour) && ratePerHour >= 0;
+    const basis = recent ? 'recent' : 'average';
+    if (window.percent <= 0 && !(recent && ratePerHour > 0))
+        return {state: 'cool', basis};
 
-    const msToLimit = (100 - window.percent) * elapsedMs / window.percent;
+    let msToLimit;
+    if (recent)
+        msToLimit = ratePerHour > 0 ? (100 - window.percent) / ratePerHour * 3600e3 : Infinity;
+    else
+        msToLimit = (100 - window.percent) * elapsedMs / window.percent;
     if (msToLimit < remainingMs)
-        return {state: 'hot', hitsLimitAt: new Date(now.getTime() + msToLimit)};
+        return {state: 'hot', hitsLimitAt: new Date(now.getTime() + msToLimit), basis};
     const elapsedFrac = elapsedMs / lengthMs;
-    return {state: window.percent / 100 < elapsedFrac * 0.6 ? 'cool' : 'steady'};
+    return {state: window.percent / 100 < elapsedFrac * 0.6 ? 'cool' : 'steady', basis};
+}
+
+/**
+ * Decides whether a window reset deserves a "fresh again" notification: the
+ * previous window must have peaked at or above `minPeak`, and its last reading
+ * must be recent enough that the news is not stale (within one window length).
+ *
+ * @param {{peak: number, lastAt: Date}|null} reset what recordSample reported
+ * @param {number} minPeak lowest peak worth a notification
+ * @param {number} lengthHours window length in hours
+ * @param {Date} [now] current time, for tests
+ * @returns {boolean}
+ */
+export function shouldNotifyReset(reset, minPeak, lengthHours, now = new Date()) {
+    if (!reset || !Number.isFinite(reset.peak) || reset.peak < minPeak)
+        return false;
+    return now.getTime() - reset.lastAt.getTime() <= lengthHours * 3600 * 1000;
 }
 
 /**

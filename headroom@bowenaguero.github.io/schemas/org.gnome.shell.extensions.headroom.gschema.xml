@@ -60,5 +60,10 @@
       <default>[75, 90, 95]</default>
       <summary>Usage percentages that trigger a notification</summary>
     </key>
+    <key name="notify-reset" type="b">
+      <default>true</default>
+      <summary>Notify when a limit resets after running high</summary>
+      <description>Sends a notification when the session or weekly limit resets after reaching the lowest alert threshold. Needs notifications-enabled.</description>
+    </key>
   </schema>
 </schemalist>

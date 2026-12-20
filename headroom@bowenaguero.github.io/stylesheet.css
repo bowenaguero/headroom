@@ -139,6 +139,28 @@
 .headroom-chip-hot { color: #e8a317; background-color: rgba(232, 163, 23, 0.18); }
 .headroom-chip-limited { color: #e5455f; background-color: rgba(229, 69, 95, 0.18); }
 
+/* History */
+
+.headroom-history {
+  spacing: 6px;
+  padding: 0 4px;
+}
+
+.headroom-sparkline {
+  -headroom-line-width: 2px;
+  -headroom-fill-color: #26a69a;
+  -headroom-track-color: rgba(127, 127, 127, 0.28);
+  -headroom-marker-color: rgba(127, 127, 127, 0.6);
+}
+
+.headroom-sparkline.headroom-warn { -headroom-fill-color: #e8a317; }
+.headroom-sparkline.headroom-high { -headroom-fill-color: #f0773a; }
+.headroom-sparkline.headroom-critical { -headroom-fill-color: #e5455f; }
+
+.headroom-history-empty {
+  padding: 4px 0;
+}
+
 /* Message state */
 
 .headroom-message {
