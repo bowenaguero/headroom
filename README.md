@@ -154,6 +154,10 @@ If you use Claude Code, there's nothing to do. Headroom finds your login on its 
 
 By default Headroom uses your Claude Code login when there is one and falls back to the session key otherwise. You can pin either one in the preferences.
 
+<p align="center"><img src="docs/signin.png" alt="Headroom's menu when not signed in, asking you to log in to Claude Code or add a claude.ai session key, with an Open Preferences button" width="360"></p>
+
+If Headroom can't find a login, its menu tells you so, with a button that opens the preferences.
+
 <details>
 <summary><b>Using your Claude Code login</b></summary>
 
