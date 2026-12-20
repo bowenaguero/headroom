@@ -14,7 +14,7 @@ jobs:
       - name: Install GJS and GNOME libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 gir1.2-secret-1 libglib2.0-bin
+          sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 gir1.2-secret-1 libglib2.0-bin zip
 
       - uses: actions/setup-node@v4
         with:
@@ -31,3 +31,9 @@ jobs:
 
       - name: Unit and client tests
         run: make test
+
+      - name: Build the extension zip
+        run: make pack
+
+      - name: Check the installer script
+        run: bash -n scripts/install.sh
