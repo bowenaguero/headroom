@@ -317,3 +317,55 @@ export function pickOrganization(orgs, current = '') {
     return orgs.find(o => Array.isArray(o?.capabilities) && o.capabilities.includes('chat')) ??
         orgs[0];
 }
+
+/**
+ * Forecasts whether a window will run out before it resets, assuming usage
+ * continues at the average rate so far.
+ *
+ * @param {{percent: number, resetsAt: Date|null}|null} window usage window
+ * @param {number} lengthHours window length in hours
+ * @param {Date} [now] current time, for tests
+ * @returns {{state: 'limited'|'hot'|'steady'|'cool', hitsLimitAt?: Date}|null}
+ *   limited: already at 100%; hot: will hit the limit before reset (with the
+ *   time it would); steady: will last; cool: well under pace.
+ */
+export function forecast(window, lengthHours, now = new Date()) {
+    if (!window?.resetsAt)
+        return null;
+    if (window.percent >= 100)
+        return {state: 'limited'};
+    const lengthMs = lengthHours * 3600 * 1000;
+    const remainingMs = window.resetsAt.getTime() - now.getTime();
+    const elapsedMs = lengthMs - remainingMs;
+    if (remainingMs <= 0 || elapsedMs <= 0 || remainingMs > lengthMs)
+        return null;
+    if (window.percent <= 0)
+        return {state: 'cool'};
+
+    const msToLimit = (100 - window.percent) * elapsedMs / window.percent;
+    if (msToLimit < remainingMs)
+        return {state: 'hot', hitsLimitAt: new Date(now.getTime() + msToLimit)};
+    const elapsedFrac = elapsedMs / lengthMs;
+    return {state: window.percent / 100 < elapsedFrac * 0.6 ? 'cool' : 'steady'};
+}
+
+/**
+ * Formats how long ago `date` was: "just now", "4 min ago", "2 h ago".
+ *
+ * @param {Date|null} date past time
+ * @param {Date} [now] current time, for tests
+ * @returns {string}
+ */
+export function formatAgo(date, now = new Date()) {
+    if (!date)
+        return '';
+    const mins = Math.floor((now.getTime() - date.getTime()) / 60000);
+    if (mins < 1)
+        return 'just now';
+    if (mins < 60)
+        return `${mins} min ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24)
+        return `${hours} h ago`;
+    return `${Math.floor(hours / 24)} d ago`;
+}

@@ -19,15 +19,14 @@ lint:
 	npx --yes eslint@10 .
 
 pack:
+	@command -v zip >/dev/null || { echo "zip is required"; exit 1; }
 	mkdir -p $(DIST)
-	gnome-extensions pack --force --out-dir=$(DIST) \
-		--extra-source=lib --extra-source=icons \
-		$(SRC)
+	rm -f $(ZIP)
+	cd $(SRC) && zip -qr ../$(ZIP) metadata.json extension.js prefs.js stylesheet.css lib schemas/*.gschema.xml
+	@echo "Built $(ZIP)"
 
 install: pack
-	gnome-extensions install --force $(ZIP)
-	@echo "Installed. Log out and back in (Wayland) or press Alt+F2, r (X11), then run:"
-	@echo "  gnome-extensions enable $(UUID)"
+	./scripts/install.sh $(ZIP)
 
 # Symlink the source tree instead of installing a zip, for development.
 link: schemas

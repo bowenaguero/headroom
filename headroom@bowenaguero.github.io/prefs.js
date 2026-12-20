@@ -16,9 +16,9 @@ const AUTH_SOURCES = [
 ];
 
 const PANEL_MODES = [
-    ['icon-and-percent', 'Icon and percentage'],
+    ['icon-and-percent', 'Ring and percentage'],
     ['percent', 'Percentage only'],
-    ['icon', 'Icon only'],
+    ['icon', 'Ring only'],
 ];
 
 function comboRow(settings, key, choices, title, subtitle = '') {
