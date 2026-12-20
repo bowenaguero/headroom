@@ -1,13 +1,19 @@
 name: Release
 
-# Push a tag like v0.2.0 to build the extension zip and publish a GitHub
-# release. The zip is the same file you upload to extensions.gnome.org.
+# Push a tag like v0.2.0, or publish a release on GitHub with a new v* tag,
+# to build the extension zip and attach it to the release. The zip is the
+# same file you upload to extensions.gnome.org.
 on:
   push:
     tags: ['v*']
+  release:
+    types: [published]
 
 permissions:
   contents: write
+
+concurrency:
+  group: release-${{ github.ref_name }}
 
 jobs:
   release:
@@ -39,7 +45,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            dist/headroom@bowenaguero.github.io.shell-extension.zip \
-            --title "Headroom $GITHUB_REF_NAME" \
-            --generate-notes
+          zip=dist/headroom@bowenaguero.github.io.shell-extension.zip
+          # Works both for a pushed tag and for a release drafted on GitHub,
+          # which creates the tag first.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "$zip" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" "$zip" \
+              --title "Headroom $GITHUB_REF_NAME" \
+              --generate-notes
+          fi
