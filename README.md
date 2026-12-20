@@ -17,7 +17,7 @@ and get a heads-up before you run out.
 
 <br>
 
-<img src="docs/menu.png" alt="Headroom's menu open from the top bar, showing the current session at 78%, the weekly limit, per-model weekly limits, reset countdowns and extra usage spend" width="340">
+<img src="docs/menu.png" alt="Headroom's menu open from the top bar: a ring showing the current session at 78% used, resetting in 1 hour 30 minutes, a warning that it runs out in about 59 minutes at this pace, then weekly limits for all models, Fable and Opus, and extra usage spend this month" width="420">
 
 </div>
 
@@ -25,7 +25,7 @@ and get a heads-up before you run out.
 
 ## Why Headroom
 
-Claude plans meter your usage in rolling windows: a 5-hour session, a weekly limit, and on some plans separate weekly limits per model. Checking them means opening a browser tab in the middle of your work. Headroom puts the number you care about in the top bar, colors it as it climbs, and tells you before you hit the ceiling, so a limit never takes you by surprise.
+Claude plans meter your usage in rolling windows: a 5-hour session, a weekly limit, and on some plans separate weekly limits per model. Checking them means opening a browser tab in the middle of your work. Headroom puts the number you care about in the top bar as a small ring that fills and changes color as it climbs. It works out whether you'll run out before the window resets, and tells you before you hit the ceiling, so a limit never takes you by surprise.
 
 It works with the Claude Code login you already have, with nothing to configure.
 
@@ -35,28 +35,28 @@ It works with the Claude Code login you already have, with nothing to configure.
 <tr>
 <td width="50%" valign="top">
 
-**At a glance in the top bar**<br>
-Your current session usage (or weekly usage on plans without a 5-hour window), turning yellow, orange and red as you get closer to the limit.
+**A ring in the top bar**<br>
+Your current session usage (or weekly usage on plans without a 5-hour window) as a ring and a percentage that warm up in color as you get closer to the limit.
 
 </td>
 <td width="50%" valign="top">
 
 **Every limit in one menu**<br>
-A bar for the 5-hour session, the weekly limit, each per-model weekly limit your plan has, and extra usage spend this month.
+A large ring for the current session, then bars for the weekly limit, each per-model weekly limit your plan has, and extra usage spend this month.
 
 </td>
 </tr>
 <tr>
 <td valign="top">
 
-**Pace marker**<br>
-A tick on each bar shows how far through the window you are. It turns yellow when you're using the limit faster than time is passing.
+**Pace forecast**<br>
+Headroom tells you if you're on pace to last, or when you'll run out at your current pace, like *Runs out in ~59m at this pace*. A tick on each bar shows how far through the window you are.
 
 </td>
 <td valign="top">
 
 **Reset countdowns**<br>
-Every window shows exactly when it resets, like *Resets in 1h 34m*.
+Every window shows when it resets, like *Resets in 1h 30m* or *Resets Wed 23:45*.
 
 </td>
 </tr>
@@ -100,40 +100,48 @@ Talks only to Anthropic, over HTTPS. No telemetry, no analytics, no third partie
 
 ### Quick install
 
+Run this in a terminal:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bowenaguero/headroom/main/scripts/install.sh | bash
+```
+
+It downloads the latest release, installs it for your user, and turns it on. GNOME only loads new extensions at login, so if the ring doesn't appear in your top bar right away, log out and back in.
+
+To update, run the same command again.
+
+> [!NOTE]
+> The one-line install needs the repository to be public and a release to be published. Until then, use the release zip or install from source below.
+
+### From a release zip
+
+1. Download `headroom@bowenaguero.github.io.shell-extension.zip` from the [latest release](https://github.com/bowenaguero/headroom/releases/latest).
+2. Install it and turn it on:
+
+   ```bash
+   gnome-extensions install --force headroom@bowenaguero.github.io.shell-extension.zip
+   gnome-extensions enable headroom@bowenaguero.github.io
+   ```
+
+3. Log out and back in. You can also turn it on in the **Extensions** app.
+
+### From source
+
 ```bash
 git clone https://github.com/bowenaguero/headroom.git
 cd headroom
 make install
 ```
 
-Then reload GNOME Shell so it sees the new extension:
-
-- **Wayland:** log out and back in.
-- **X11:** press <kbd>Alt</kbd>+<kbd>F2</kbd>, type `r`, and press <kbd>Enter</kbd>.
-
-Finally, turn it on:
-
-```bash
-gnome-extensions enable headroom@bowenaguero.github.io
-```
-
-You can also switch it on in the **Extensions** app. The gauge appears in your top bar within a few seconds.
-
-### Update
-
-```bash
-cd headroom
-git pull
-make install
-```
-
-Reload GNOME Shell the same way as above to load the new version.
+To update, run `git pull` and `make install` again, then log out and back in.
 
 ### Uninstall
 
 ```bash
 gnome-extensions uninstall headroom@bowenaguero.github.io
 ```
+
+More install details, including how releases are made, are in [docs/install.md](docs/install.md).
 
 ## Sign in
 
@@ -153,7 +161,7 @@ By default Headroom uses your Claude Code login when there is one and falls back
 
 Headroom only *reads* the access token. It never refreshes or rewrites it, so your Claude Code login is left exactly as it was.
 
-When the token expires, Headroom will say so in its menu. Run `claude` once in a terminal, and Headroom picks up the fresh login on its next refresh.
+When the token expires, Headroom says so in its menu. Run `claude` once in a terminal, and Headroom picks up the fresh login on its next refresh.
 
 If your Claude Code config lives somewhere other than `~/.claude`, set the folder in **Preferences → Account**, or set the `CLAUDE_CONFIG_DIR` environment variable.
 
@@ -179,7 +187,7 @@ Treat the session key like a password: anyone who has it can use your claude.ai 
 
 ## Preferences
 
-Open the preferences from the **Preferences** item at the bottom of Headroom's menu, from the **Extensions** app, or with:
+Open the preferences from the gear button at the top of Headroom's menu, from the **Extensions** app, or with:
 
 ```bash
 gnome-extensions prefs headroom@bowenaguero.github.io
@@ -189,9 +197,9 @@ gnome-extensions prefs headroom@bowenaguero.github.io
 |---|---|---|
 | Sign in with | Automatic | Claude Code login, claude.ai session key, or whichever is available |
 | Claude Code folder | `~/.claude` | Where to look for the Claude Code login |
-| Top bar shows | Icon and percentage | Icon and percentage, percentage only, or icon only |
+| Top bar shows | Ring and percentage | Ring and percentage, percentage only, or ring only |
 | Show what is left | Off | Show remaining headroom instead of usage |
-| Color by usage | On | Turn the indicator yellow, orange and red as usage rises |
+| Color by usage | On | Change the ring's color as usage rises |
 | Per-model limits | On | Show per-model weekly limits in the menu |
 | Refresh every | 300 seconds | Anywhere from 60 seconds to an hour |
 | Usage alerts | On, at 75, 90 and 95% | Notify when the session or weekly limit crosses a threshold |
@@ -253,7 +261,7 @@ No. Headroom reads the same usage figures the claude.ai usage page shows. It nev
 
 <br>
 
-Claude Code access tokens expire from time to time, and Headroom deliberately never refreshes them itself, to keep your Claude Code login untouched. Run `claude` once in a terminal, and Headroom will pick up the new login on its next refresh, or right away if you choose **Refresh now**.
+Claude Code access tokens expire from time to time, and Headroom deliberately never refreshes them itself, to keep your Claude Code login untouched. Run `claude` once in a terminal, and Headroom will pick up the new login on its next refresh, or right away if you press the refresh button at the top of the menu.
 
 </details>
 
@@ -271,7 +279,7 @@ They only appear when your plan has them. Also check that **Per-model limits** i
 
 <br>
 
-Headroom refreshes every 5 minutes by default. Choose **Refresh now** in the menu for an instant update, or lower **Refresh every** in the preferences (the minimum is 60 seconds). The time of the last update is shown at the bottom of the menu.
+Headroom refreshes every 5 minutes by default. Press the refresh button at the top of the menu for an instant update, or lower **Refresh every** in the preferences (the minimum is 60 seconds). The bottom of the menu shows when it last updated, and says so if it's offline and showing the last reading.
 
 </details>
 
@@ -280,7 +288,7 @@ Headroom refreshes every 5 minutes by default. Choose **Refresh now** in the men
 
 <br>
 
-GNOME Shell only notices new extensions after a reload. On Wayland, log out and back in. Then make sure it's enabled:
+GNOME Shell only loads new extensions at login, so log out and back in. Then make sure it's enabled:
 
 ```bash
 gnome-extensions info headroom@bowenaguero.github.io
@@ -353,9 +361,10 @@ headroom@bowenaguero.github.io/
 ├── lib/
 │   ├── api.js        fetching usage over HTTP
 │   ├── secret.js     keyring storage for the session key
-│   └── usage.js      parsing and formatting, no GNOME imports
-├── schemas/          GSettings schema
-└── icons/            panel icon
+│   ├── usage.js      parsing, formatting and pace forecast, no GNOME imports
+│   └── widgets.js    the ring, bars and other menu widgets
+└── schemas/          GSettings schema
+scripts/install.sh    one-line installer
 tests/                gjs tests
 ```
 
