@@ -1,0 +1,63 @@
+.headroom-panel-label {
+  padding-left: 4px;
+  font-feature-settings: "tnum";
+}
+
+.headroom-header {
+  font-weight: bold;
+}
+
+.headroom-error {
+  color: #f66151;
+  max-width: 260px;
+}
+
+.headroom-row-box {
+  spacing: 4px;
+  min-width: 240px;
+}
+
+.headroom-row-title {
+  font-weight: bold;
+}
+
+.headroom-row-value {
+  font-feature-settings: "tnum";
+}
+
+.headroom-row-detail,
+.headroom-footer {
+  font-size: smaller;
+  color: #9a9996;
+}
+
+.headroom-bar-track {
+  background-color: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+}
+
+.headroom-bar-fill {
+  background-color: #62a0ea;
+  border-radius: 3px;
+}
+
+.headroom-bar-marker {
+  background-color: rgba(255, 255, 255, 0.7);
+}
+
+.headroom-bar-marker.headroom-marker-ahead {
+  background-color: #f8e45c;
+}
+
+/* Severity: applies to bar fills, the panel label and the panel icon. */
+.headroom-bar-fill.headroom-ok { background-color: #57e389; }
+.headroom-bar-fill.headroom-warn { background-color: #f8e45c; }
+.headroom-bar-fill.headroom-high { background-color: #ffa348; }
+.headroom-bar-fill.headroom-critical { background-color: #f66151; }
+
+.headroom-panel-label.headroom-warn,
+.system-status-icon.headroom-warn { color: #f8e45c; }
+.headroom-panel-label.headroom-high,
+.system-status-icon.headroom-high { color: #ffa348; }
+.headroom-panel-label.headroom-critical,
+.system-status-icon.headroom-critical { color: #f66151; }

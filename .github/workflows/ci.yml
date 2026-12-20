@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install GJS and GNOME libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gjs gir1.2-soup-3.0 gir1.2-secret-1 libglib2.0-bin
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Lint
+        run: make lint
+
+      - name: Validate settings schema
+        run: glib-compile-schemas --strict --dry-run headroom@bowenaguero.github.io/schemas
+
+      - name: Validate metadata.json
+        run: python3 -c "import json; json.load(open('headroom@bowenaguero.github.io/metadata.json'))"
+
+      - name: Unit and client tests
+        run: make test

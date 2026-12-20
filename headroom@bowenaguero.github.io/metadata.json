@@ -1,0 +1,10 @@
+{
+  "uuid": "headroom@bowenaguero.github.io",
+  "name": "Headroom",
+  "description": "See how much of your Claude usage limits you have left, right from the top bar: the 5-hour session, the weekly limit, per-model limits and extra usage, with reset countdowns and alerts.\n\nSigns in with your Claude Code login or a claude.ai session key.\n\nNot affiliated with Anthropic. Claude is a trademark of Anthropic PBC.",
+  "shell-version": ["45", "46", "47", "48", "49"],
+  "url": "https://github.com/bowenaguero/headroom",
+  "settings-schema": "org.gnome.shell.extensions.headroom",
+  "version": 1,
+  "version-name": "0.1.0"
+}
