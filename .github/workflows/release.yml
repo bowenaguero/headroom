@@ -93,19 +93,19 @@ jobs:
       - name: Release notes
         run: |
           python3 scripts/ci/release-notes.py "$GITHUB_REF_NAME" > dist/notes.md
-          {
-            echo
-            echo '### Install'
-            echo
-            echo 'Run the installer, or download the zip below and run `gnome-extensions install --force` on it. See the README for details.'
-            echo
-            echo '### Verify'
-            echo
-            echo '```sh'
-            echo "sha256sum -c SHA256SUMS"
-            echo "gh attestation verify $UUID.shell-extension.zip --repo $GITHUB_REPOSITORY"
-            echo '```'
-          } >> dist/notes.md
+          cat >> dist/notes.md <<EOF
+
+          ### Install
+
+          Run the installer, or download the zip below and run \`gnome-extensions install --force\` on it. See the README for details.
+
+          ### Verify
+
+          \`\`\`sh
+          sha256sum -c SHA256SUMS
+          gh attestation verify $UUID.shell-extension.zip --repo $GITHUB_REPOSITORY
+          \`\`\`
+          EOF
 
       - name: Create or update the GitHub release
         env:
