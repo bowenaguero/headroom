@@ -16,8 +16,10 @@ on:
 permissions:
   contents: read
 
+# github.workflow is the caller's name when another workflow calls this one,
+# so a release's CI run never queues behind (or cancels) the push run on main.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:

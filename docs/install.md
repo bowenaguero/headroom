@@ -45,11 +45,13 @@ gnome-extensions uninstall headroom@bowenaguero.github.io
 
 ## Making a release (maintainers)
 
-1. Bump `version-name` in `headroom@bowenaguero.github.io/metadata.json`, add a `## [x.y.z]` section to `CHANGELOG.md` if you keep one, and merge it to `main`.
-2. Create the release, either way:
-   - On GitHub: **Releases → Draft a new release**, type a new tag such as `v0.3.0` targeting `main`, and publish.
-   - From a terminal: `git tag v0.3.0 && git push origin v0.3.0`.
-3. The Release workflow checks the tag, runs the full CI pipeline (including GNOME Shell smoke tests on every supported version), and attaches the zip, `SHA256SUMS` and a provenance attestation to the release.
+Releases are automated with [release-please](https://github.com/googleapis/release-please), driven by [Conventional Commit](https://www.conventionalcommits.org/) messages on `main` (see [CONTRIBUTING.md](../CONTRIBUTING.md)).
+
+1. Merge pull requests as usual. After each merge, release-please opens or updates a pull request titled `chore: release x.y.z`, which bumps `version-name` in `metadata.json` and adds the `CHANGELOG.md` entry. Edit the changelog in that pull request if you want different wording.
+2. Merge the release pull request when you want to ship. release-please creates a draft GitHub release.
+3. The Release workflow then runs the full CI pipeline (including GNOME Shell smoke tests on every supported version), attaches the zip, `SHA256SUMS` and a provenance attestation, and only then publishes the release and creates the `vx.y.z` tag.
 4. Upload the same zip at https://extensions.gnome.org/upload/, or turn on the automatic upload described in [docs/ci.md](ci.md#uploading-to-extensionsgnomeorg).
+
+Don't publish releases from the GitHub web UI: they go live before the zip is attached, and the installer fails until it is. Pushing a tag by hand (`git tag v0.4.0 && git push origin v0.4.0`, after bumping `version-name`) still works as a fallback.
 
 The whole pipeline is described in [docs/ci.md](ci.md).
