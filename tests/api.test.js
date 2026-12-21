@@ -51,6 +51,8 @@ server.add_handler(null, (_srv, msg, path) => {
     } else {
         status = 404;
     }
+    if (status === 429)
+        msg.get_response_headers().append('Retry-After', '120');
     msg.set_status(status, null);
     msg.set_response('application/json', Soup.MemoryUse.COPY, new TextEncoder().encode(body));
 });
@@ -123,6 +125,21 @@ async function main() {
             throw new Error('expected failure');
         } catch (e) {
             assert(e.name === 'UsageError' && e.auth && e.status === 401, `got ${e}`);
+        } finally {
+            usageStatus = 200;
+        }
+    });
+
+    await test('429 from the API is a rate limit that carries Retry-After', async () => {
+        writeCreds({claudeAiOauth: {accessToken: 'tok', expiresAt: Date.now() + 3600e3}});
+        usageStatus = 429;
+        const client = new UsageClient(new FakeSettings({'auth-source': 'claude-code', 'claude-config-dir': tmp}), endpoints);
+        try {
+            await client.fetch();
+            throw new Error('expected failure');
+        } catch (e) {
+            assert(e.name === 'UsageError' && !e.auth && e.status === 429, `got ${e}`);
+            assert(e.retryAfter === 120, `retryAfter ${e.retryAfter}`);
         } finally {
             usageStatus = 200;
         }
