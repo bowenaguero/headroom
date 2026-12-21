@@ -4,7 +4,7 @@
 // scrolling over it moves between limits. No GNOME imports, so this can be
 // unit tested with plain gjs.
 
-import {MODELS} from './usage.js';
+import {MODELS, monthHours, monthlyWindow} from './usage.js';
 
 /** The `panel-limit` value that follows the most pressing window. */
 export const AUTO = 'auto';
@@ -21,8 +21,12 @@ const MODEL_PREFIX = 'model:';
  * @returns {Array<{key: string, label: string, tag: string, percent: number, resetsAt: Date|null, hours: number}>}
  *   `tag` is the short name drawn next to the percentage ('' for the session)
  */
-export function panelChoices(usage, {models = true} = {}) {
+export function panelChoices(usage, {models = true, now = new Date()} = {}) {
     const choices = [];
+    // Only on a plan whose one limit is a monthly spend cap.
+    const monthly = monthlyWindow(usage, now);
+    if (monthly)
+        choices.push({...monthly, key: 'monthly', label: 'Monthly', tag: 'Month', hours: monthHours(monthly.resetsAt)});
     if (usage?.session)
         choices.push({...usage.session, key: 'session', label: 'Session', tag: '', hours: 5});
     if (usage?.weekly)
@@ -44,6 +48,7 @@ export function panelLimitOptions() {
         [AUTO, 'Automatic'],
         ['session', 'Session'],
         ['weekly', 'Weekly'],
+        ['monthly', 'Monthly spend'],
         ...MODELS.map(m => [`${MODEL_PREFIX}${m.key}`, `${m.label} weekly`]),
     ];
 }

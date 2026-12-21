@@ -235,7 +235,7 @@ Settings are split into three pages: **General** (top bar, menu and shortcuts), 
 | Per-model limits | On | Show per-model weekly limits in the menu |
 | Check every | 300 seconds | The normal pace between checks, from 60 seconds to an hour |
 | Adapt to activity | On | Speed up or slow down from that pace (see below) |
-| Usage alerts | On, at 75, 90 and 95% | Notify when the session or weekly limit crosses a threshold |
+| Usage alerts | On, at 75, 90 and 95% | Notify when the session, weekly or monthly limit crosses a threshold |
 | Fresh-again alerts | On | Notify when a limit resets after passing your lowest threshold (needs usage alerts on) |
 | Scroll to switch limits | On | Scroll over the indicator to change the top bar limit |
 | Middle-click to refresh | On | Middle-click the indicator to check your usage now |

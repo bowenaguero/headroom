@@ -128,7 +128,7 @@ export function parseUsage(json) {
         }
     }
 
-    const extra = parseExtraUsage(json.extra_usage);
+    const extra = parseExtraUsage(json.extra_usage) ?? parseSpend(json.spend);
 
     return {
         session,
@@ -160,17 +160,93 @@ export function parseExtraUsage(obj) {
 }
 
 /**
- * Picks the window that the top bar should show: the 5-hour session when the
- * plan has one, otherwise the weekly window.
+ * Parses the newer `spend` block, whose amounts are minor units with an
+ * exponent: {used: {amount_minor: 1802, exponent: 2, currency: 'USD'}, ...}.
+ *
+ * @param {object|null|undefined} obj spend object
+ * @returns {{used: number, limit: number|null, currency: string}|null}
+ */
+export function parseSpend(obj) {
+    if (!obj || typeof obj !== 'object' || obj.enabled === false)
+        return null;
+    const money = m => {
+        if (!m || typeof m !== 'object')
+            return null;
+        const minor = Number(m.amount_minor);
+        if (m.amount_minor === null || m.amount_minor === undefined || !Number.isFinite(minor))
+            return null;
+        const exponent = Number.isFinite(Number(m.exponent)) && m.exponent !== null ? Number(m.exponent) : 2;
+        return {amount: minor / 10 ** exponent, currency: typeof m.currency === 'string' ? m.currency : ''};
+    };
+    const used = money(obj.used);
+    if (!used)
+        return null;
+    const limit = money(obj.limit);
+    return {
+        used: used.amount,
+        limit: limit && limit.amount > 0 ? limit.amount : null,
+        currency: used.currency || limit?.currency || 'USD',
+    };
+}
+
+/**
+ * The start of the next calendar month in UTC, when a monthly spend limit
+ * resets. The usage response carries no reset time for it, and claude.ai
+ * shows the reset at midnight UTC on the 1st.
+ *
+ * @param {Date} [now] current time, for tests
+ * @returns {Date}
+ */
+export function nextMonthStart(now = new Date()) {
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+}
+
+/**
+ * Length in hours of the month that ends at `resetsAt`.
+ *
+ * @param {Date} resetsAt start of the next month
+ * @returns {number}
+ */
+export function monthHours(resetsAt) {
+    const start = Date.UTC(resetsAt.getUTCFullYear(), resetsAt.getUTCMonth() - 1, 1);
+    return (resetsAt.getTime() - start) / 3600e3;
+}
+
+/**
+ * The monthly spend limit, for plans whose only limit it is, such as a Claude
+ * Enterprise seat with a monthly cap. Null when the plan has a session or
+ * weekly window: there the spend is extra usage on top.
  *
  * @param {ReturnType<typeof parseUsage>} usage parsed usage
- * @returns {{percent: number, resetsAt: Date|null, label: string}|null}
+ * @param {Date} [now] current time, for tests
+ * @returns {{percent: number, resetsAt: Date}|null}
  */
-export function primaryWindow(usage) {
+export function monthlyWindow(usage, now = new Date()) {
+    const extra = usage?.extra;
+    if (!usage || usage.session || usage.weekly || !extra?.limit)
+        return null;
+    return {percent: (extra.used / extra.limit) * 100, resetsAt: nextMonthStart(now)};
+}
+
+const SESSION_HOURS = 5;
+const WEEK_HOURS = 7 * 24;
+
+/**
+ * Picks the window that the top bar should show: the 5-hour session when the
+ * plan has one, otherwise the weekly window, otherwise the monthly spend limit.
+ *
+ * @param {ReturnType<typeof parseUsage>} usage parsed usage
+ * @param {Date} [now] current time, for tests
+ * @returns {{percent: number, resetsAt: Date|null, label: string, key: string, hours: number}|null}
+ */
+export function primaryWindow(usage, now = new Date()) {
     if (usage?.session)
-        return {...usage.session, label: 'Session'};
+        return {...usage.session, label: 'Session', key: 'session', hours: SESSION_HOURS};
     if (usage?.weekly)
-        return {...usage.weekly, label: 'Weekly'};
+        return {...usage.weekly, label: 'Weekly', key: 'weekly', hours: WEEK_HOURS};
+    const monthly = monthlyWindow(usage, now);
+    if (monthly)
+        return {...monthly, label: 'Monthly', key: 'monthly', hours: monthHours(monthly.resetsAt)};
     return null;
 }
 
