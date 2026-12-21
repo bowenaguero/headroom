@@ -21,6 +21,7 @@ test:
 	gjs -m tests/history.test.js
 	gjs -m tests/localUsage.test.js
 	gjs -m tests/localLogs.test.js
+	gjs -m tests/polling.test.js
 	gjs -m tests/api.test.js
 
 lint:
