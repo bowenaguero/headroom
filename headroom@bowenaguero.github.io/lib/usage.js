@@ -361,6 +361,23 @@ export function forecast(window, lengthHours, now = new Date(), ratePerHour = nu
 }
 
 /**
+ * Decides whether a window reset deserves a "fresh again" notification: the
+ * previous window must have peaked at or above `minPeak`, and its last reading
+ * must be recent enough that the news is not stale (within one window length).
+ *
+ * @param {{peak: number, lastAt: Date}|null} reset what recordSample reported
+ * @param {number} minPeak lowest peak worth a notification
+ * @param {number} lengthHours window length in hours
+ * @param {Date} [now] current time, for tests
+ * @returns {boolean}
+ */
+export function shouldNotifyReset(reset, minPeak, lengthHours, now = new Date()) {
+    if (!reset || !Number.isFinite(reset.peak) || reset.peak < minPeak)
+        return false;
+    return now.getTime() - reset.lastAt.getTime() <= lengthHours * 3600 * 1000;
+}
+
+/**
  * Formats how long ago `date` was: "just now", "4 min ago", "2 h ago".
  *
  * @param {Date|null} date past time
