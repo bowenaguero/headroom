@@ -19,6 +19,8 @@ schemas:
 test:
 	gjs -m tests/usage.test.js
 	gjs -m tests/history.test.js
+	gjs -m tests/localUsage.test.js
+	gjs -m tests/localLogs.test.js
 	gjs -m tests/api.test.js
 
 lint:

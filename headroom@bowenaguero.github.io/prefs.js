@@ -76,6 +76,7 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         page.add(this._accountGroup(window, settings));
         page.add(this._displayGroup(settings));
         page.add(this._notificationGroup(window, settings));
+        page.add(this._localGroup(settings));
 
         const about = new Adw.PreferencesGroup({
             description: 'Headroom is not affiliated with Anthropic. Claude is a trademark of Anthropic PBC.',
@@ -160,6 +161,16 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         settings.bind('refresh-interval', refresh, 'value', Gio.SettingsBindFlags.DEFAULT);
         group.add(refresh);
 
+        return group;
+    }
+
+    _localGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: 'Claude Code usage',
+            description: 'Token counts are read from Claude Code’s logs in the Claude Code folder. Only token counts, model names and project folder names are kept, never prompts or code, and nothing leaves this computer. Costs are estimates at API list prices.',
+        });
+        group.add(switchRow(settings, 'local-analytics', 'Usage by project and model',
+            'Show tokens and estimated cost for today or the last 7 days in the menu'));
         return group;
     }
 

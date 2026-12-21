@@ -13,6 +13,8 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {UsageClient} from './lib/api.js';
 import {burnRate, emptyHistory, formatRate, recordSample, samplesFor, sparklineSegments} from './lib/history.js';
+import {LocalLogScanner, projectDirs} from './lib/localLogs.js';
+import {formatCost, formatTokens, rangeStart} from './lib/localUsage.js';
 import {HistoryStore} from './lib/store.js';
 import {
     crossedThresholds, elapsedFraction, forecast, formatAgo, formatCountdown,
@@ -32,6 +34,12 @@ const GAP_INTERVALS = 3;
 // Retry sooner than the normal interval after a failure, but not too often.
 const ERROR_RETRY_SECONDS = 60;
 const USAGE_PAGE = 'https://claude.ai/settings/usage';
+// Claude Code usage: how many projects to list, the width of their bars, and
+// how stale the numbers may get before opening the menu reads the logs again.
+const LOCAL_PROJECTS = 3;
+const LOCAL_METER_WIDTH = 110;
+const LOCAL_RESCAN_MS = 30 * 1000;
+const LOCAL_RANGES = [['today', 'Today'], ['week', '7 days']];
 
 const SEVERITY_CLASSES = ['ok', 'warn', 'high', 'critical'].map(s => `headroom-${s}`);
 
@@ -60,6 +68,27 @@ function setSeverity(actor, percent) {
 
 function capitalize(s) {
     return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+/** One project in the Claude Code list: name, share of the cost, cost. */
+class ProjectRow {
+    constructor() {
+        this.actor = box(false, {style_class: 'headroom-limit-row headroom-local-row', x_expand: true});
+        this._name = new St.Label({style_class: 'headroom-limit-name headroom-local-name', y_align: Clutter.ActorAlign.CENTER});
+        this._name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this.meter = new Meter(LOCAL_METER_WIDTH, 6);
+        this.meter.fill.add_style_class_name('headroom-local-fill');
+        this._value = label('', 'headroom-limit-value', {x_align: Clutter.ActorAlign.END, x_expand: true});
+        this.actor.add_child(this._name);
+        this.actor.add_child(this.meter);
+        this.actor.add_child(this._value);
+    }
+
+    update({name, fraction, text}) {
+        this._name.text = name;
+        this._value.text = text;
+        this.meter.set(fraction, null, false);
+    }
 }
 
 /** One line in the weekly list: name, meter, value. */
@@ -101,6 +130,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._limitRows = new Map();
         this._history = emptyHistory();
         this._historyStore = new HistoryStore();
+        this._localScanner = new LocalLogScanner(() => projectDirs(this._settings));
+        this._localLedger = null;
         this._historyLoaded = this._historyStore.load().then(h => {
             this._history = h;
         });
@@ -115,6 +146,12 @@ class HeadroomIndicator extends PanelMenu.Button {
                 this._history = emptyHistory();
                 this._historyStore.save(this._history);
                 this.refresh();
+            } else if (key === 'local-analytics') {
+                if (this._settings.get_boolean(key))
+                    this._scanLocal();
+                else
+                    this._localScanner.reset();
+                this._renderLocal();
             } else if (key === 'refresh-interval') {
                 this._schedule(this._settings.get_uint('refresh-interval'));
             } else {
@@ -125,6 +162,8 @@ class HeadroomIndicator extends PanelMenu.Button {
 
         this._menuOpenId = this.menu.connect('open-state-changed', (_m, open) => {
             if (open) {
+                if (Date.now() - this._localScanner.lastScan > LOCAL_RESCAN_MS)
+                    this._scanLocal();
                 this._render(false);
                 this._playOpenAnimation();
             }
@@ -247,6 +286,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._details.add_child(this._extraRow.actor);
         card.add_child(this._details);
 
+        this._buildLocal(card);
+
         // Footer
         const footer = box(false, {style_class: 'headroom-footer'});
         this._statusDot = new St.Widget({style_class: 'headroom-status-dot', y_align: Clutter.ActorAlign.CENTER});
@@ -261,6 +302,50 @@ class HeadroomIndicator extends PanelMenu.Button {
         });
         footer.add_child(link);
         card.add_child(footer);
+    }
+
+    /** Claude Code usage read from the logs on this computer. */
+    _buildLocal(card) {
+        this._local = box(true, {style_class: 'headroom-local'});
+        const head = box(false, {style_class: 'headroom-section-head'});
+        head.add_child(label('CLAUDE CODE', 'headroom-section-title'));
+        head.add_child(new St.Widget({x_expand: true}));
+        const toggle = box(false, {style_class: 'headroom-segmented'});
+        this._rangeButtons = new Map();
+        for (const [value, text] of LOCAL_RANGES) {
+            const button = new St.Button({style_class: 'headroom-segment', label: text, can_focus: true});
+            button.connect('clicked', () => this._settings.set_string('local-analytics-range', value));
+            toggle.add_child(button);
+            this._rangeButtons.set(value, button);
+        }
+        head.add_child(toggle);
+        this._local.add_child(head);
+
+        const summary = box(false, {style_class: 'headroom-local-summary'});
+        this._localCost = label('', 'headroom-local-cost');
+        this._localCostNote = label('est. at API prices', 'headroom-dim');
+        summary.add_child(this._localCost);
+        summary.add_child(this._localCostNote);
+        summary.add_child(new St.Widget({x_expand: true}));
+        this._localTokens = label('', 'headroom-dim');
+        summary.add_child(this._localTokens);
+        this._local.add_child(summary);
+
+        this._projectRows = [];
+        for (let i = 0; i < LOCAL_PROJECTS; i++) {
+            const row = new ProjectRow();
+            this._projectRows.push(row);
+            this._local.add_child(row.actor);
+        }
+        this._localMore = label('', 'headroom-dim headroom-local-models');
+        this._local.add_child(this._localMore);
+        this._localModels = label('', 'headroom-dim headroom-local-models');
+        this._localModels.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+        this._local.add_child(this._localModels);
+        this._localEmpty = label('', 'headroom-dim headroom-history-empty');
+        this._local.add_child(this._localEmpty);
+        this._local.visible = false;
+        card.add_child(this._local);
     }
 
     _openPreferences() {
@@ -290,7 +375,21 @@ class HeadroomIndicator extends PanelMenu.Button {
         });
     }
 
+    async _scanLocal() {
+        if (!this._settings?.get_boolean('local-analytics'))
+            return;
+        try {
+            this._localLedger = await this._localScanner.scan(rangeStart('week'));
+        } catch (e) {
+            if (e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                return;
+            console.error(`Headroom: reading Claude Code logs failed: ${e}`);
+        }
+        this._renderLocal();
+    }
+
     async refresh() {
+        this._scanLocal();
         this._cancellable?.cancel();
         const cancellable = new Gio.Cancellable();
         this._cancellable = cancellable;
@@ -462,6 +561,58 @@ class HeadroomIndicator extends PanelMenu.Button {
         if (this._result?.source)
             parts.push(this._result.source);
         this._footerText.text = parts.join(' · ');
+
+        this._renderLocal();
+    }
+
+    _renderLocal() {
+        if (!this._settings)
+            return;
+        const ledger = this._localLedger;
+        // Without any Claude Code use this week, there is nothing to show.
+        const enabled = this._settings.get_boolean('local-analytics');
+        if (!enabled || !ledger || ledger.size === 0) {
+            this._local.visible = false;
+            return;
+        }
+        this._local.visible = true;
+
+        const range = this._settings.get_string('local-analytics-range');
+        for (const [value, button] of this._rangeButtons) {
+            if (value === range)
+                button.add_style_class_name('headroom-segment-active');
+            else
+                button.remove_style_class_name('headroom-segment-active');
+        }
+
+        const s = ledger.summarize(rangeStart(range));
+        const empty = s.requests === 0;
+        this._localEmpty.visible = empty;
+        this._localEmpty.text = range === 'today' ? 'No Claude Code use yet today' : 'No Claude Code use this week';
+        this._localCost.get_parent().visible = !empty;
+        this._localCost.text = formatCost(s.cost);
+        this._localCostNote.text = s.unpriced ? 'est. at API prices, some models unpriced' : 'est. at API prices';
+        this._localTokens.text = `${formatTokens(s.tokens)} tokens`;
+
+        const top = s.projects[0]?.cost || 0;
+        const topTokens = s.projects[0]?.tokens || 0;
+        this._projectRows.forEach((row, i) => {
+            const p = s.projects[i];
+            row.actor.visible = Boolean(p);
+            if (!p)
+                return;
+            // Bars compare projects by cost, or by tokens when nothing is priced.
+            const fraction = top > 0 ? p.cost / top : (topTokens ? p.tokens / topTokens : 0);
+            row.update({name: p.label, fraction, text: top > 0 ? formatCost(p.cost) : formatTokens(p.tokens)});
+        });
+        const more = s.projects.length - LOCAL_PROJECTS;
+        this._localMore.visible = more > 0;
+        this._localMore.text = more > 0 ? `and ${more} more project${more === 1 ? '' : 's'}` : '';
+
+        this._localModels.visible = !empty;
+        this._localModels.text = s.models.slice(0, 3)
+            .map(m => `${m.label} ${m.cost > 0 ? formatCost(m.cost) : formatTokens(m.tokens)}`)
+            .join('  ·  ');
     }
 
     _messageFor(primary) {
@@ -662,6 +813,9 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._client = null;
         this._historyStore?.destroy();
         this._historyStore = null;
+        this._localScanner?.destroy();
+        this._localScanner = null;
+        this._localLedger = null;
         this._settings = null;
         this._interface = null;
         super.destroy();
