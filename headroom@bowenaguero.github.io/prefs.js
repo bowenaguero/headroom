@@ -50,6 +50,22 @@ function switchRow(settings, key, title, subtitle = '') {
 }
 
 /**
+ * Shows `widget` only while the sign-in choice is one of `sources`, so the
+ * account page lists just what applies.
+ *
+ * @param {Gio.Settings} settings extension settings
+ * @param {Gtk.Widget} widget row or group
+ * @param {string[]} sources auth-source values that need it
+ */
+function showFor(settings, widget, sources) {
+    const sync = () => {
+        widget.visible = sources.includes(settings.get_string('auth-source'));
+    };
+    sync();
+    settings.connect('changed::auth-source', sync);
+}
+
+/**
  * Parses "75, 90, 95" into [75, 90, 95]. Returns null if any value is not a
  * whole number between 1 and 100.
  *
@@ -121,51 +137,101 @@ function captureShortcut(parent, done) {
 export default class HeadroomPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
-        window.set_default_size(620, 720);
+        window.set_default_size(640, 760);
 
-        const page = new Adw.PreferencesPage({
-            title: 'Headroom',
+        // What you look at, what tells you things, and how it connects: the
+        // settings people change most come first.
+        const general = new Adw.PreferencesPage({
+            title: 'General',
             icon_name: 'preferences-system-symbolic',
         });
-        window.add(page);
+        general.add(this._topBarGroup(settings));
+        general.add(this._menuGroup(settings));
+        general.add(this._shortcutGroup(window, settings));
+        window.add(general);
 
-        page.add(this._accountGroup(window, settings));
-        page.add(this._displayGroup(settings));
-        page.add(this._refreshGroup(settings));
-        page.add(this._notificationGroup(window, settings));
-        page.add(this._localGroup(settings));
-        page.add(this._shortcutGroup(window, settings));
-
-        const about = new Adw.PreferencesGroup({
-            description: 'Headroom is not affiliated with Anthropic. Claude is a trademark of Anthropic PBC.',
+        const alerts = new Adw.PreferencesPage({
+            title: 'Alerts',
+            icon_name: 'preferences-system-notifications-symbolic',
         });
-        page.add(about);
+        alerts.add(this._notificationGroup(window, settings));
+        window.add(alerts);
+
+        const account = new Adw.PreferencesPage({
+            title: 'Account',
+            icon_name: 'system-users-symbolic',
+        });
+        account.add(this._signInGroup(settings));
+        account.add(this._claudeCodeGroup(settings));
+        account.add(this._sessionKeyGroup(window, settings));
+        account.add(this._refreshGroup(settings));
+        account.add(new Adw.PreferencesGroup({
+            description: 'Headroom is not affiliated with Anthropic. Claude is a trademark of Anthropic PBC.',
+        }));
+        window.add(account);
     }
 
-    _accountGroup(window, settings) {
+    _topBarGroup(settings) {
+        const group = new Adw.PreferencesGroup({title: 'Top Bar'});
+        group.add(comboRow(settings, 'panel-mode', PANEL_MODES, 'Style'));
+        group.add(comboRow(settings, 'panel-limit', panelLimitOptions(), 'Limit',
+            'Automatic shows the session'));
+        group.add(switchRow(settings, 'show-remaining', 'Show what’s left',
+            'Count down from 100% instead of up from 0%'));
+        group.add(switchRow(settings, 'color-indicator', 'Warning colors',
+            'Turn amber, orange and red from 75%, here and in the menu'));
+        return group;
+    }
+
+    _menuGroup(settings) {
+        const group = new Adw.PreferencesGroup({title: 'Menu'});
+        group.add(switchRow(settings, 'show-models', 'Per-model limits',
+            'List the weekly limit of each model under the weekly total'));
+        group.add(switchRow(settings, 'local-analytics', 'Claude Code usage',
+            'Tokens and estimated cost by project, read from Claude Code’s logs. ' +
+            'Only counts and names are kept, and nothing leaves this computer'));
+        return group;
+    }
+
+    _signInGroup(settings) {
         const group = new Adw.PreferencesGroup({
-            title: 'Account',
+            title: 'Sign In',
             description: 'Automatic uses your Claude Code login when there is one, and a claude.ai session key otherwise.',
         });
-
         group.add(comboRow(settings, 'auth-source', AUTH_SOURCES, 'Sign in with'));
+        return group;
+    }
 
+    _claudeCodeGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: 'Claude Code',
+            description: 'Headroom reads your login and usage logs from Claude Code’s folder. Leave it blank for ~/.claude.',
+        });
         const dirRow = new Adw.EntryRow({
-            title: 'Claude Code folder (blank for ~/.claude)',
+            title: 'Claude Code folder',
             text: settings.get_string('claude-config-dir'),
             show_apply_button: true,
         });
         dirRow.connect('apply', () => settings.set_string('claude-config-dir', dirRow.text.trim()));
         group.add(dirRow);
+        return group;
+    }
+
+    _sessionKeyGroup(window, settings) {
+        const group = new Adw.PreferencesGroup({
+            title: 'claude.ai Session Key',
+            description: 'Sign in at claude.ai, open the browser’s developer tools, and copy the value of the “sessionKey” cookie. ' +
+                'The key is kept in your GNOME keyring.',
+        });
 
         const keyRow = new Adw.PasswordEntryRow({
-            title: 'claude.ai session key',
+            title: 'Session key',
             show_apply_button: true,
         });
         secretAvailable().then(ok => {
             if (!ok) {
                 keyRow.sensitive = false;
-                keyRow.title = 'claude.ai session key (needs libsecret)';
+                keyRow.title = 'Session key (needs libsecret)';
             }
         });
 
@@ -191,71 +257,42 @@ export default class HeadroomPreferences extends ExtensionPreferences {
             }
         });
         group.add(keyRow);
-
-        const help = new Adw.ActionRow({
-            title: 'Where to find the session key',
-            subtitle: 'Sign in at claude.ai, open the browser’s developer tools, and copy the value of the “sessionKey” cookie.',
-        });
-        group.add(help);
-
-        return group;
-    }
-
-    _displayGroup(settings) {
-        const group = new Adw.PreferencesGroup({title: 'Display'});
-
-        group.add(comboRow(settings, 'panel-mode', PANEL_MODES, 'Top bar shows'));
-        group.add(comboRow(settings, 'panel-limit', panelLimitOptions(), 'Top bar limit',
-            'Automatic shows the session. A limit that is not reported shows the session instead'));
-        group.add(switchRow(settings, 'show-remaining', 'Show what is left',
-            'Display remaining percentage instead of used'));
-        group.add(switchRow(settings, 'color-indicator', 'Color by usage',
-            'Turn yellow, orange and red as limits get close'));
-        group.add(switchRow(settings, 'show-models', 'Per-model limits',
-            'List weekly limits for individual models in the menu'));
-
+        showFor(settings, group, ['auto', 'session-key']);
         return group;
     }
 
     _refreshGroup(settings) {
         const group = new Adw.PreferencesGroup({
-            title: 'Refresh',
-            description: 'Failed checks always back off, and a rate limit from Claude is waited out.',
+            title: 'Checking',
+            description: 'After a failed check Headroom waits longer each time, and it waits out a rate limit from Claude.',
         });
 
         const refresh = new Adw.SpinRow({
-            title: 'Refresh every (seconds)',
-            subtitle: 'The normal pace between checks',
+            title: 'Check every',
+            subtitle: 'Seconds between checks, at the normal pace',
             adjustment: new Gtk.Adjustment({lower: 60, upper: 3600, step_increment: 30, page_increment: 300}),
         });
         settings.bind('refresh-interval', refresh, 'value', Gio.SettingsBindFlags.DEFAULT);
         group.add(refresh);
 
         group.add(switchRow(settings, 'adaptive-refresh', 'Adapt to activity',
-            'Check up to 4× as often near a limit or while usage climbs, and up to 4× less often when nothing changes or you’re away. Never more than once a minute.'));
+            'Check up to 4× as often near a limit or while usage climbs, and up to 4× less often when nothing changes or you’re away. Never more than once a minute'));
 
-        return group;
-    }
-
-    _localGroup(settings) {
-        const group = new Adw.PreferencesGroup({
-            title: 'Claude Code usage',
-            description: 'Token counts are read from Claude Code’s logs in the Claude Code folder. Only token counts, model names and project folder names are kept, never prompts or code, and nothing leaves this computer. Costs are estimates at API list prices.',
-        });
-        group.add(switchRow(settings, 'local-analytics', 'Usage by project and model',
-            'Show tokens and estimated cost for today or the last 7 days in the menu'));
         return group;
     }
 
     _notificationGroup(window, settings) {
-        const group = new Adw.PreferencesGroup({title: 'Notifications'});
+        const group = new Adw.PreferencesGroup({
+            title: 'Notifications',
+            description: 'For the session and the weekly limit. Each alert fires once per climb.',
+        });
 
         group.add(switchRow(settings, 'notifications-enabled', 'Usage alerts',
-            'Notify when the session or weekly limit crosses a threshold'));
+            'Notify as usage crosses each threshold'));
 
         const current = () => settings.get_value('notify-thresholds').deepUnpack().join(', ');
         const row = new Adw.EntryRow({
-            title: 'Thresholds (%)',
+            title: 'Thresholds, in percent',
             text: current(),
             show_apply_button: true,
         });
@@ -272,8 +309,8 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         settings.bind('notifications-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
         group.add(row);
 
-        const resetRow = switchRow(settings, 'notify-reset', 'Reset alerts',
-            'Notify when a limit resets after passing your lowest threshold');
+        const resetRow = switchRow(settings, 'notify-reset', 'Fresh-again alerts',
+            'Notify when a limit resets after you passed the lowest threshold');
         settings.bind('notifications-enabled', resetRow, 'sensitive', Gio.SettingsBindFlags.GET);
         group.add(resetRow);
 

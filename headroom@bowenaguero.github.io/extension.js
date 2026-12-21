@@ -117,6 +117,8 @@ class LimitRow {
         this._value.text = text;
         this.meter.set(percent / 100, elapsed);
         setSeverity(this.meter.fill, colors ? percent : null);
+        // Values stay quiet until a limit runs high, then take its color.
+        setSeverity(this._value, colors && percent >= 75 ? percent : null);
     }
 }
 
@@ -280,7 +282,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         // Header
         const header = box(false, {style_class: 'headroom-header'});
         header.add_child(label('Headroom', 'headroom-wordmark'));
-        this._planPill = label('', 'headroom-pill');
+        this._planPill = label('', 'headroom-pill', {y_align: Clutter.ActorAlign.CENTER});
         header.add_child(this._planPill);
         header.add_child(new St.Widget({x_expand: true}));
         this._refreshButton = new IconButton('view-refresh-symbolic', 'Refresh');
@@ -290,6 +292,17 @@ class HeadroomIndicator extends PanelMenu.Button {
         prefsButton.connect('clicked', () => this._openPreferences());
         header.add_child(prefsButton);
         card.add_child(header);
+
+        // Shown when the numbers below are an old reading.
+        this._notice = box(false, {style_class: 'headroom-notice'});
+        this._notice.add_child(new St.Icon({icon_name: 'network-offline-symbolic', style_class: 'headroom-notice-icon', y_align: Clutter.ActorAlign.CENTER}));
+        this._noticeText = label('', 'headroom-notice-text');
+        this._notice.add_child(this._noticeText);
+        card.add_child(this._notice);
+
+        // The primary block: the hero and its history chart belong together.
+        this._primary = box(true, {style_class: 'headroom-primary'});
+        card.add_child(this._primary);
 
         // Hero: the window that matters most right now.
         this._hero = box(false, {style_class: 'headroom-hero'});
@@ -304,46 +317,58 @@ class HeadroomIndicator extends PanelMenu.Button {
         ringStack.add_child(center);
         this._hero.add_child(ringStack);
 
+        // Eyebrow, then the one thing to know (when it resets, or when it
+        // runs out at this pace), then the details in quieter text.
         const info = box(true, {style_class: 'headroom-hero-info', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
         this._heroEyebrow = label('', 'headroom-eyebrow');
-        this._heroReset = label('', 'headroom-hero-reset');
-        this._heroResetAt = label('', 'headroom-dim');
-        this._chip = label('', 'headroom-chip', {x_align: Clutter.ActorAlign.START});
+        this._heroHeadline = label('', 'headroom-hero-headline');
+        this._heroDetail = label('', 'headroom-hero-detail');
+        this._pace = box(false, {style_class: 'headroom-pace'});
+        this._paceDot = new St.Widget({style_class: 'headroom-pace-dot', y_align: Clutter.ActorAlign.CENTER});
+        this._paceText = label('', 'headroom-pace-text');
+        this._pace.add_child(this._paceDot);
+        this._pace.add_child(this._paceText);
         info.add_child(this._heroEyebrow);
-        info.add_child(this._heroReset);
-        info.add_child(this._heroResetAt);
-        info.add_child(this._chip);
+        info.add_child(this._heroHeadline);
+        info.add_child(this._heroDetail);
+        info.add_child(this._pace);
         this._hero.add_child(info);
-        card.add_child(this._hero);
+        this._primary.add_child(this._hero);
 
         // History of the hero's window, with where it is heading.
         this._historyBox = box(true, {style_class: 'headroom-history'});
-        const historyHead = box(false, {style_class: 'headroom-section-head'});
-        this._historyTitle = label('', 'headroom-section-title');
-        historyHead.add_child(this._historyTitle);
-        historyHead.add_child(new St.Widget({x_expand: true}));
-        this._historyRate = label('', 'headroom-dim');
-        historyHead.add_child(this._historyRate);
-        this._historyBox.add_child(historyHead);
         this._sparkline = new Sparkline({style_class: 'headroom-sparkline', x_expand: true, height: SPARKLINE_HEIGHT});
         this._historyBox.add_child(this._sparkline);
-        this._historyEmpty = label('History fills in as Headroom checks your usage', 'headroom-dim headroom-history-empty');
+        this._historyEmpty = label('The chart fills in as Headroom checks your usage', 'headroom-empty');
         this._historyBox.add_child(this._historyEmpty);
-        card.add_child(this._historyBox);
+        const historyCaption = box(false, {style_class: 'headroom-history-caption'});
+        this._historyTitle = label('', 'headroom-caption');
+        historyCaption.add_child(this._historyTitle);
+        historyCaption.add_child(new St.Widget({x_expand: true}));
+        this._historyRate = label('', 'headroom-caption');
+        historyCaption.add_child(this._historyRate);
+        this._historyBox.add_child(historyCaption);
+        this._primary.add_child(this._historyBox);
 
         // Message state: not signed in, offline, first load.
         this._message = box(true, {style_class: 'headroom-message', x_expand: true});
-        this._messageIcon = new St.Icon({style_class: 'headroom-message-icon', x_align: Clutter.ActorAlign.CENTER});
+        this._messageBadge = new St.Bin({style_class: 'headroom-message-badge', x_align: Clutter.ActorAlign.CENTER});
+        this._messageIcon = new St.Icon({style_class: 'headroom-message-icon'});
+        this._messageBadge.set_child(this._messageIcon);
         this._messageTitle = label('', 'headroom-message-title', {x_align: Clutter.ActorAlign.CENTER});
         this._messageBody = label('', 'headroom-message-body', {x_align: Clutter.ActorAlign.FILL, x_expand: true});
         this._messageBody.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
         this._messageBody.clutter_text.line_wrap = true;
         this._messageBody.clutter_text.set_line_alignment(1); // PANGO_ALIGN_CENTER
+        this._messageDetail = label('', 'headroom-message-detail', {x_align: Clutter.ActorAlign.FILL, x_expand: true});
+        this._messageDetail.clutter_text.line_wrap = true;
+        this._messageDetail.clutter_text.set_line_alignment(1);
         this._messageButton = new St.Button({style_class: 'headroom-message-button button', x_align: Clutter.ActorAlign.CENTER, can_focus: true});
         this._messageButton.connect('clicked', () => this._messageAction?.());
-        this._message.add_child(this._messageIcon);
+        this._message.add_child(this._messageBadge);
         this._message.add_child(this._messageTitle);
         this._message.add_child(this._messageBody);
+        this._message.add_child(this._messageDetail);
         this._message.add_child(this._messageButton);
         card.add_child(this._message);
 
@@ -352,7 +377,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         const weeklyHead = box(false, {style_class: 'headroom-section-head'});
         weeklyHead.add_child(label('WEEKLY LIMITS', 'headroom-section-title'));
         weeklyHead.add_child(new St.Widget({x_expand: true}));
-        this._weeklyReset = label('', 'headroom-dim');
+        this._weeklyReset = label('', 'headroom-section-meta');
         weeklyHead.add_child(this._weeklyReset);
         this._details.add_child(weeklyHead);
         this._limitsBox = box(true, {style_class: 'headroom-limits'});
@@ -370,7 +395,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         // Footer
         const footer = box(false, {style_class: 'headroom-footer'});
         this._statusDot = new St.Widget({style_class: 'headroom-status-dot', y_align: Clutter.ActorAlign.CENTER});
-        this._footerText = label('', 'headroom-dim');
+        this._footerText = label('', 'headroom-footer-text');
         footer.add_child(this._statusDot);
         footer.add_child(this._footerText);
         footer.add_child(new St.Widget({x_expand: true}));
@@ -402,11 +427,11 @@ class HeadroomIndicator extends PanelMenu.Button {
 
         const summary = box(false, {style_class: 'headroom-local-summary'});
         this._localCost = label('', 'headroom-local-cost');
-        this._localCostNote = label('est. at API prices', 'headroom-dim');
+        this._localCostNote = label('est. at API prices', 'headroom-section-meta');
         summary.add_child(this._localCost);
         summary.add_child(this._localCostNote);
         summary.add_child(new St.Widget({x_expand: true}));
-        this._localTokens = label('', 'headroom-dim');
+        this._localTokens = label('', 'headroom-section-meta');
         summary.add_child(this._localTokens);
         this._local.add_child(summary);
 
@@ -416,12 +441,12 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._projectRows.push(row);
             this._local.add_child(row.actor);
         }
-        this._localMore = label('', 'headroom-dim headroom-local-models');
+        this._localMore = label('', 'headroom-local-models');
         this._local.add_child(this._localMore);
-        this._localModels = label('', 'headroom-dim headroom-local-models');
+        this._localModels = label('', 'headroom-local-models');
         this._localModels.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this._local.add_child(this._localModels);
-        this._localEmpty = label('', 'headroom-dim headroom-history-empty');
+        this._localEmpty = label('', 'headroom-empty');
         this._local.add_child(this._localEmpty);
         this._local.visible = false;
         card.add_child(this._local);
@@ -686,14 +711,16 @@ class HeadroomIndicator extends PanelMenu.Button {
         // Hero or message
         const message = this._messageFor(primary);
         this._message.visible = Boolean(message);
-        this._hero.visible = !message;
-        this._historyBox.visible = !message;
+        this._primary.visible = !message;
         this._details.visible = Boolean(usage) && !message;
         if (message) {
             this._messageIcon.icon_name = message.icon;
+            this._messageBadge.style_class = `headroom-message-badge headroom-tone-${message.tone ?? 'accent'}`;
             this._messageTitle.text = message.title;
-            this._messageBody.text = message.body;
+            this._messageBody.text = message.body ?? '';
             this._messageBody.visible = Boolean(message.body);
+            this._messageDetail.text = message.detail ?? '';
+            this._messageDetail.visible = Boolean(message.detail);
             this._messageButton.visible = Boolean(message.action);
             this._messageButton.label = message.action ?? '';
             this._messageAction = message.onAction;
@@ -706,12 +733,21 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._renderDetails(usage, primary, {showRemaining, colors});
         }
 
-        // Footer
+        // An old reading stays on screen, flagged, rather than disappearing.
         const stale = Boolean(this._error) && Boolean(usage);
+        this._notice.visible = stale;
+        if (stale) {
+            this._noticeText.text = this._error.auth
+                ? 'Signed out. Showing your last reading'
+                : 'Offline. Showing your last reading';
+        }
+        this._primary.opacity = stale ? 160 : 255;
+
+        // Footer
         this._statusDot.style_class = `headroom-status-dot ${this._error ? 'headroom-status-error' : 'headroom-status-live'}`;
         const parts = [];
-        if (stale)
-            parts.push('Offline, showing last reading');
+        if (stale && this._updatedAt)
+            parts.push(`Last updated ${formatAgo(this._updatedAt)}`);
         else if (this._updatedAt)
             parts.push(`Updated ${formatAgo(this._updatedAt)}`);
         else if (this._error?.auth)
@@ -738,12 +774,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._local.visible = true;
 
         const range = this._settings.get_string('local-analytics-range');
-        for (const [value, button] of this._rangeButtons) {
-            if (value === range)
-                button.add_style_class_name('headroom-segment-active');
-            else
-                button.remove_style_class_name('headroom-segment-active');
-        }
+        for (const [value, button] of this._rangeButtons)
+            button.style_class = `headroom-segment headroom-segment-${value === range ? 'active' : 'idle'}`;
 
         const s = ledger.summarize(rangeStart(range));
         const empty = s.requests === 0;
@@ -781,6 +813,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         if (this._error?.auth) {
             return {
                 icon: 'dialog-password-symbolic',
+                tone: 'accent',
                 title: 'Sign in to see your usage',
                 body: this._error.message,
                 action: 'Open Preferences',
@@ -788,25 +821,31 @@ class HeadroomIndicator extends PanelMenu.Button {
             };
         }
         if (this._error) {
+            const limited = this._error.status === 429;
             return {
-                icon: 'network-offline-symbolic',
-                title: 'Can’t reach Claude right now',
-                body: this._error.message,
-                action: 'Try Again',
+                icon: limited ? 'preferences-system-time-symbolic' : 'network-offline-symbolic',
+                tone: 'warn',
+                title: limited ? 'Claude asked Headroom to slow down' : 'Can’t reach Claude right now',
+                body: limited
+                    ? 'Headroom will check again when Claude allows it.'
+                    : 'Headroom keeps trying in the background.',
+                detail: limited ? '' : this._error.message,
+                action: limited ? null : 'Try Again',
                 onAction: () => this.refresh(),
             };
         }
         if (this._result) {
             return {
                 icon: 'face-smile-big-symbolic',
+                tone: 'neutral',
                 title: 'No limits to show',
                 body: 'Your plan didn’t report any usage windows.',
             };
         }
         return {
             icon: 'content-loading-symbolic',
+            tone: 'neutral',
             title: 'Checking your usage…',
-            body: '',
         };
     }
 
@@ -820,28 +859,44 @@ class HeadroomIndicator extends PanelMenu.Button {
 
         this._heroEyebrow.text = primary.label === 'Session' ? 'CURRENT SESSION' : 'THIS WEEK';
         const countdown = formatCountdown(primary.resetsAt);
-        this._heroReset.text = countdown === 'now' ? 'Resets now' : countdown ? `Resets in ${countdown}` : '';
-        this._heroResetAt.text = primary.resetsAt ? `at ${this._formatClock(primary.resetsAt)}` : '';
-        this._heroResetAt.visible = Boolean(primary.resetsAt);
+        const resetIn = countdown === 'now' ? 'Resets now' : countdown ? `Resets in ${countdown}` : '';
+        const resetAt = primary.resetsAt ? this._formatClock(primary.resetsAt) : '';
 
+        // The headline is whichever comes first: running out, or the reset.
+        // Running out is said in the severity color; everything else is quiet.
         const f = forecast(primary, hours, new Date(), rate);
-        this._chip.visible = Boolean(f);
-        if (f) {
-            const pace = f.basis === 'recent' ? 'your current pace' : 'this pace';
-            const text = {
-                limited: 'Limit reached',
-                hot: f.hitsLimitAt ? `Runs out in ~${formatCountdown(f.hitsLimitAt)} at ${pace}` : '',
-                steady: 'On pace to last',
-                cool: 'Plenty of headroom',
-            }[f.state];
-            this._chip.text = text;
-            this._chip.style_class = `headroom-chip headroom-chip-${f.state}`;
+        const state = f?.state ?? null;
+        const runsOut = state === 'hot' && f.hitsLimitAt ? formatCountdown(f.hitsLimitAt) : '';
+        let headline = resetIn || 'No reset time';
+        let detail = resetAt ? `at ${resetAt}` : '';
+        let pace = {cool: 'Plenty of headroom', steady: 'On pace to last'}[state] ?? '';
+        if (state === 'limited') {
+            headline = 'Limit reached';
+            detail = [resetIn, resetAt].filter(Boolean).join(' · ');
+            pace = '';
+        } else if (runsOut) {
+            headline = `Runs out in ~${runsOut}`;
+            detail = f.basis === 'recent' ? 'at your current pace' : 'at this pace';
+            pace = [resetIn, resetAt].filter(Boolean).join(' · ');
         }
+        this._heroHeadline.text = headline;
+        this._heroHeadline.style_class = 'headroom-hero-headline';
+        if (colors && (state === 'limited' || runsOut))
+            this._heroHeadline.add_style_class_name(`headroom-${state === 'limited' ? 'critical' : severity(Math.max(75, primary.percent))}`);
+        this._heroDetail.text = detail;
+        this._heroDetail.visible = Boolean(detail);
+        this._paceText.text = pace;
+        this._pace.visible = Boolean(pace);
+        // A dot for the forecast; the reset line under a warning needs none.
+        const forecastLine = state === 'cool' || state === 'steady';
+        this._paceDot.visible = forecastLine;
+        this._paceDot.style_class = `headroom-pace-dot headroom-pace-${state}`;
+        this._paceText.style_class = forecastLine ? 'headroom-pace-text' : 'headroom-hero-detail';
     }
 
     _renderHistory(primary, hours, samples, rate, colors) {
         const session = primary.label === 'Session';
-        this._historyTitle.text = session ? 'THIS SESSION' : 'THIS WEEK';
+        this._historyTitle.text = session ? 'This session' : 'This week';
         this._historyRate.text = formatRate(rate, session ? 'hour' : 'day');
 
         // A slow adaptive pace is not a gap in the readings.
@@ -854,6 +909,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._sparkline.visible = points >= 2;
         this._historyEmpty.visible = points < 2;
         this._historyRate.visible = points >= 2;
+        this._historyTitle.get_parent().visible = points >= 2;
         if (points < 2)
             return;
 
@@ -927,7 +983,7 @@ class HeadroomIndicator extends PanelMenu.Button {
     }
 
     _playOpenAnimation() {
-        if (!this._hero.visible)
+        if (!this._primary.visible)
             return;
         // Start from empty, then fill once the menu is mapped (easing an
         // unmapped actor jumps straight to the end).

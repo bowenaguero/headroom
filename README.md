@@ -17,7 +17,7 @@ and get a heads-up before you run out.
 
 <br>
 
-<img src="docs/menu.png" alt="Headroom's menu open from the top bar: a ring showing the current session at 62% used, resetting in 2 hours 10 minutes, a warning that it runs out in about 55 minutes at your current pace, a chart of usage so far this session with a dashed line showing where it is heading, then weekly limits for all models, Fable and Opus, and extra usage spend this month" width="420">
+<img src="docs/menu.png" alt="Headroom's menu open from the top bar: an amber ring showing the current session at 78% used, with the headline that it runs out in about 26 minutes at your current pace and resets in 2 hours 12 minutes, a chart of usage so far this session with a dashed line showing where it is heading, then quieter rows for the weekly limits of all models, Fable and Opus, extra usage spend this month, and Claude Code usage by project for today" width="420">
 
 </div>
 
@@ -222,30 +222,32 @@ Open the preferences from the gear button at the top of Headroom's menu, from th
 gnome-extensions prefs headroom@bowenaguero.github.io
 ```
 
+Settings are split into three pages: **General** (top bar, menu and shortcuts), **Alerts** and **Account** (sign-in and how often to check).
+
 | Setting | Default | What it does |
 |---|---|---|
 | Sign in with | Automatic | Claude Code login, claude.ai session key, or whichever is available |
 | Claude Code folder | `~/.claude` | Where to look for the Claude Code login |
-| Top bar shows | Ring and percentage | Ring and percentage, percentage only, or ring only |
+| Top bar style | Ring and percentage | Ring and percentage, percentage only, or ring only |
 | Top bar limit | Automatic | Which limit the top bar shows: the session (or the week, without one), the weekly limit, or one model's weekly limit |
-| Show what is left | Off | Show remaining headroom instead of usage |
-| Color by usage | On | Change the ring's color as usage rises |
+| Show what’s left | Off | Show remaining headroom instead of usage |
+| Warning colors | On | Turn amber, orange and red from 75%, in the top bar and the menu |
 | Per-model limits | On | Show per-model weekly limits in the menu |
-| Refresh every | 300 seconds | The normal pace between checks, from 60 seconds to an hour |
+| Check every | 300 seconds | The normal pace between checks, from 60 seconds to an hour |
 | Adapt to activity | On | Speed up or slow down from that pace (see below) |
 | Usage alerts | On, at 75, 90 and 95% | Notify when the session or weekly limit crosses a threshold |
-| Reset alerts | On | Notify when a limit resets after passing your lowest threshold (needs usage alerts on) |
-| Usage by project and model | On | Show Claude Code tokens and estimated cost from the logs on this computer |
+| Fresh-again alerts | On | Notify when a limit resets after passing your lowest threshold (needs usage alerts on) |
 | Scroll to switch limits | On | Scroll over the indicator to change the top bar limit |
 | Middle-click to refresh | On | Middle-click the indicator to check your usage now |
 | Open the menu | Off | A keyboard shortcut, such as Super+U, that opens Headroom's menu |
+| Claude Code usage | On | Show Claude Code tokens and estimated cost from the logs on this computer |
 
 <details>
 <summary><b>How adaptive refresh works</b></summary>
 
 <br>
 
-**Refresh every** sets the normal pace. With **Adapt to activity** on, Headroom moves away from it as things change:
+**Check every** sets the normal pace. With **Adapt to activity** on, Headroom moves away from it as things change:
 
 | When | Pace (with the default 5 minutes) |
 |---|---|
@@ -339,7 +341,7 @@ They only appear when your plan has them. Also check that **Per-model limits** i
 
 <br>
 
-Headroom refreshes every 5 minutes by default, more often near a limit and less often when nothing is changing. Opening the menu refreshes anything older than that. Press the refresh button at the top of the menu for an instant update, or lower **Refresh every** in the preferences (the minimum is 60 seconds). The bottom of the menu shows when it last updated, and says so if it's offline and showing the last reading.
+Headroom refreshes every 5 minutes by default, more often near a limit and less often when nothing is changing. Opening the menu refreshes anything older than that. Press the refresh button at the top of the menu for an instant update, or lower **Check every** in **Preferences → Account** (the minimum is 60 seconds). The bottom of the menu shows when it last updated. If Headroom is offline, an amber note at the top says the numbers are your last reading.
 
 </details>
 
