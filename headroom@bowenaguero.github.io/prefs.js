@@ -188,6 +188,11 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         settings.bind('notifications-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
         group.add(row);
 
+        const resetRow = switchRow(settings, 'notify-reset', 'Reset alerts',
+            'Notify when a limit resets after passing your lowest threshold');
+        settings.bind('notifications-enabled', resetRow, 'sensitive', Gio.SettingsBindFlags.GET);
+        group.add(resetRow);
+
         return group;
     }
 }

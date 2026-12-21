@@ -69,6 +69,9 @@ A small chart of your current session (or week) so far, with your recent rate, l
 </td>
 <td valign="top">
 
+**Fresh-again alerts**<br>
+When a limit you'd pushed past your lowest alert threshold resets, Headroom tells you: *Your Claude session is fresh again*.
+
 </td>
 </tr>
 <tr>
@@ -215,6 +218,7 @@ gnome-extensions prefs headroom@bowenaguero.github.io
 | Per-model limits | On | Show per-model weekly limits in the menu |
 | Refresh every | 300 seconds | Anywhere from 60 seconds to an hour |
 | Usage alerts | On, at 75, 90 and 95% | Notify when the session or weekly limit crosses a threshold |
+| Reset alerts | On | Notify when a limit resets after passing your lowest threshold (needs usage alerts on) |
 
 <details>
 <summary><b>Changing settings from the command line</b></summary>
