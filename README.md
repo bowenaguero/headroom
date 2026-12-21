@@ -77,11 +77,14 @@ When a limit you'd pushed past your lowest alert threshold resets, Headroom tell
 <tr>
 <td valign="top">
 
-**Claude Code usage by project**<br>
-Tokens and an estimated cost for today or the last 7 days, split by project and model, read from Claude Code's logs on your computer. Costs are estimates at API list prices, handy for seeing where your usage goes even on a subscription.
+**Top bar shortcuts**<br>
+Scroll over the ring to switch between the session, the weekly limit and each per-model limit. Middle-click it to refresh now. Set a keyboard shortcut to open the menu from anywhere.
 
 </td>
 <td valign="top">
+
+**Claude Code usage by project**<br>
+Tokens and an estimated cost for today or the last 7 days, split by project and model, read from Claude Code's logs on your computer. Costs are estimates at API list prices, handy for seeing where your usage goes even on a subscription.
 
 </td>
 </tr>
@@ -224,6 +227,7 @@ gnome-extensions prefs headroom@bowenaguero.github.io
 | Sign in with | Automatic | Claude Code login, claude.ai session key, or whichever is available |
 | Claude Code folder | `~/.claude` | Where to look for the Claude Code login |
 | Top bar shows | Ring and percentage | Ring and percentage, percentage only, or ring only |
+| Top bar limit | Automatic | Which limit the top bar shows: the session (or the week, without one), the weekly limit, or one model's weekly limit |
 | Show what is left | Off | Show remaining headroom instead of usage |
 | Color by usage | On | Change the ring's color as usage rises |
 | Per-model limits | On | Show per-model weekly limits in the menu |
@@ -232,6 +236,9 @@ gnome-extensions prefs headroom@bowenaguero.github.io
 | Usage alerts | On, at 75, 90 and 95% | Notify when the session or weekly limit crosses a threshold |
 | Reset alerts | On | Notify when a limit resets after passing your lowest threshold (needs usage alerts on) |
 | Usage by project and model | On | Show Claude Code tokens and estimated cost from the logs on this computer |
+| Scroll to switch limits | On | Scroll over the indicator to change the top bar limit |
+| Middle-click to refresh | On | Middle-click the indicator to check your usage now |
+| Open the menu | Off | A keyboard shortcut, such as Super+U, that opens Headroom's menu |
 
 <details>
 <summary><b>How adaptive refresh works</b></summary>
@@ -267,6 +274,7 @@ SCHEMAS=~/.local/share/gnome-shell/extensions/headroom@bowenaguero.github.io/sch
 gsettings --schemadir "$SCHEMAS" list-recursively org.gnome.shell.extensions.headroom
 gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom refresh-interval 120
 gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom notify-thresholds "[50, 80, 95]"
+gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom toggle-menu-shortcut "['<Super>u']"
 ```
 
 </details>
@@ -414,6 +422,7 @@ headroom@bowenaguero.github.io/
 ├── prefs.js          preferences window (libadwaita)
 ├── lib/
 │   ├── api.js        fetching usage over HTTP
+│   ├── panel.js      which limit the top bar shows, no GNOME imports
 │   ├── secret.js     keyring storage for the session key
 │   ├── usage.js      parsing, formatting and pace forecast, no GNOME imports
 │   └── widgets.js    the ring, bars and other menu widgets

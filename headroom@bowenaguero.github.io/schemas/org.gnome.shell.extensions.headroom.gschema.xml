@@ -46,6 +46,24 @@
       <default>'icon-and-percent'</default>
       <summary>What the top bar shows</summary>
     </key>
+    <key name="panel-limit" type="s">
+      <default>'auto'</default>
+      <summary>Which limit the top bar shows</summary>
+      <description>auto shows the session, or the weekly limit when there is no session. Otherwise session, weekly, or model:&lt;name&gt; for a per-model weekly limit such as model:opus. Scrolling over the indicator changes it. A limit that is not reported falls back to auto.</description>
+    </key>
+    <key name="scroll-to-switch" type="b">
+      <default>true</default>
+      <summary>Scroll over the indicator to switch the limit it shows</summary>
+    </key>
+    <key name="middle-click-refresh" type="b">
+      <default>true</default>
+      <summary>Middle-click the indicator to refresh now</summary>
+    </key>
+    <key name="toggle-menu-shortcut" type="as">
+      <default>[]</default>
+      <summary>Keyboard shortcut that opens the Headroom menu</summary>
+      <description>Empty turns the shortcut off.</description>
+    </key>
     <key name="show-remaining" type="b">
       <default>false</default>
       <summary>Show what is left instead of what is used</summary>

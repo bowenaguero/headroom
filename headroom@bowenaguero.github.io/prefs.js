@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: MIT
 
 import Adw from 'gi://Adw';
+import Gdk from 'gi://Gdk';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {panelLimitOptions} from './lib/panel.js';
 import {isAvailable as secretAvailable, lookupSessionKey, storeSessionKey} from './lib/secret.js';
 
 const AUTH_SOURCES = [
@@ -62,6 +64,60 @@ function parseThresholds(text) {
     return [...new Set(values)].sort((a, b) => a - b);
 }
 
+/**
+ * Opens a small dialog that waits for a key combination and passes it to
+ * `done` as an accelerator string, or '' when Backspace clears it. Escape
+ * cancels. A combination needs Ctrl, Alt or Super, except for function keys,
+ * so a plain letter cannot take over typing everywhere.
+ *
+ * @param {Gtk.Window} parent preferences window
+ * @param {function(string): void} done called with the new accelerator
+ */
+function captureShortcut(parent, done) {
+    const dialog = new Adw.Window({
+        transient_for: parent,
+        modal: true,
+        resizable: false,
+        default_width: 380,
+        title: 'Set Shortcut',
+    });
+    const status = new Adw.StatusPage({
+        icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
+        title: 'Press a shortcut',
+        description: 'Esc to cancel, Backspace to turn the shortcut off',
+    });
+    const view = new Adw.ToolbarView();
+    view.add_top_bar(new Adw.HeaderBar());
+    view.set_content(status);
+    dialog.set_content(view);
+
+    const keys = new Gtk.EventControllerKey();
+    keys.connect('key-pressed', (_c, keyval, _keycode, state) => {
+        const mods = state & Gtk.accelerator_get_default_mod_mask();
+        const key = Gdk.keyval_to_lower(keyval);
+        if (!mods && key === Gdk.KEY_Escape) {
+            dialog.close();
+            return Gdk.EVENT_STOP;
+        }
+        if (!mods && key === Gdk.KEY_BackSpace) {
+            done('');
+            dialog.close();
+            return Gdk.EVENT_STOP;
+        }
+        const functionKey = key >= Gdk.KEY_F1 && key <= Gdk.KEY_F35;
+        const strong = Gdk.ModifierType.CONTROL_MASK | Gdk.ModifierType.ALT_MASK | Gdk.ModifierType.SUPER_MASK;
+        if (!Gtk.accelerator_valid(key, mods) || (!(mods & strong) && !functionKey)) {
+            status.description = 'Use Ctrl, Alt or Super with a key, or a function key';
+            return Gdk.EVENT_STOP;
+        }
+        done(Gtk.accelerator_name(key, mods));
+        dialog.close();
+        return Gdk.EVENT_STOP;
+    });
+    dialog.add_controller(keys);
+    dialog.present();
+}
+
 export default class HeadroomPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
@@ -78,6 +134,7 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         page.add(this._refreshGroup(settings));
         page.add(this._notificationGroup(window, settings));
         page.add(this._localGroup(settings));
+        page.add(this._shortcutGroup(window, settings));
 
         const about = new Adw.PreferencesGroup({
             description: 'Headroom is not affiliated with Anthropic. Claude is a trademark of Anthropic PBC.',
@@ -148,6 +205,8 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         const group = new Adw.PreferencesGroup({title: 'Display'});
 
         group.add(comboRow(settings, 'panel-mode', PANEL_MODES, 'Top bar shows'));
+        group.add(comboRow(settings, 'panel-limit', panelLimitOptions(), 'Top bar limit',
+            'Automatic shows the session. A limit that is not reported shows the session instead'));
         group.add(switchRow(settings, 'show-remaining', 'Show what is left',
             'Display remaining percentage instead of used'));
         group.add(switchRow(settings, 'color-indicator', 'Color by usage',
@@ -217,6 +276,46 @@ export default class HeadroomPreferences extends ExtensionPreferences {
             'Notify when a limit resets after passing your lowest threshold');
         settings.bind('notifications-enabled', resetRow, 'sensitive', Gio.SettingsBindFlags.GET);
         group.add(resetRow);
+
+        return group;
+    }
+
+    _shortcutGroup(window, settings) {
+        const group = new Adw.PreferencesGroup({title: 'Shortcuts'});
+
+        group.add(switchRow(settings, 'scroll-to-switch', 'Scroll to switch limits',
+            'Scroll over the indicator to show the session, weekly or a per-model limit'));
+        group.add(switchRow(settings, 'middle-click-refresh', 'Middle-click to refresh',
+            'Check your usage now without opening the menu'));
+
+        const row = new Adw.ActionRow({
+            title: 'Open the menu',
+            subtitle: 'Keyboard shortcut, from anywhere',
+        });
+        const accel = () => settings.get_strv('toggle-menu-shortcut')[0] ?? '';
+        const shortcut = new Gtk.Label({valign: Gtk.Align.CENTER, css_classes: ['dim-label']});
+        const set = new Gtk.Button({label: 'Set…', valign: Gtk.Align.CENTER});
+        const clear = new Gtk.Button({
+            icon_name: 'edit-clear-symbolic',
+            tooltip_text: 'Turn off',
+            valign: Gtk.Align.CENTER,
+            css_classes: ['flat'],
+        });
+        const sync = () => {
+            const [ok, key, mods] = Gtk.accelerator_parse(accel());
+            shortcut.label = ok && key ? Gtk.accelerator_get_label(key, mods) : 'Off';
+            clear.sensitive = accel() !== '';
+        };
+        sync();
+        settings.connect('changed::toggle-menu-shortcut', sync);
+        set.connect('clicked', () => captureShortcut(window, value =>
+            settings.set_strv('toggle-menu-shortcut', value ? [value] : [])));
+        clear.connect('clicked', () => settings.set_strv('toggle-menu-shortcut', []));
+        row.add_suffix(shortcut);
+        row.add_suffix(set);
+        row.add_suffix(clear);
+        row.activatable_widget = set;
+        group.add(row);
 
         return group;
     }

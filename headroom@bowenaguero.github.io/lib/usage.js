@@ -10,6 +10,9 @@ const MODEL_ALIASES = [
     {key: 'design', label: 'Design', match: ['design', 'omelette']},
 ];
 
+/** Models with their own weekly limit, in display order. */
+export const MODELS = MODEL_ALIASES.map(({key, label}) => ({key, label}));
+
 const LEGACY_MODEL_FIELDS = {
     fable: 'seven_day_fable',
     opus: 'seven_day_opus',

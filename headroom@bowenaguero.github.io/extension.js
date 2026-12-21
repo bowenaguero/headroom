@@ -4,7 +4,9 @@ import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
+import Meta from 'gi://Meta';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -12,6 +14,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {UsageClient} from './lib/api.js';
+import {accumulateScroll, cycleChoice, panelChoices, resolvePanelChoice} from './lib/panel.js';
 import {burnRate, emptyHistory, formatRate, recordSample, samplesFor, sparklineSegments} from './lib/history.js';
 import {LocalLogScanner, projectDirs} from './lib/localLogs.js';
 import {formatCost, formatTokens, rangeStart} from './lib/localUsage.js';
@@ -44,6 +47,7 @@ const LOCAL_PROJECTS = 3;
 const LOCAL_METER_WIDTH = 110;
 const LOCAL_RESCAN_MS = 30 * 1000;
 const LOCAL_RANGES = [['today', 'Today'], ['week', '7 days']];
+const MENU_SHORTCUT_KEY = 'toggle-menu-shortcut';
 
 const SEVERITY_CLASSES = ['ok', 'warn', 'high', 'critical'].map(s => `headroom-${s}`);
 
@@ -136,6 +140,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._error = null;
         this._updatedAt = null;
         this._busy = false;
+        this._scrollPending = 0;
         this._limitRows = new Map();
         this._history = emptyHistory();
         this._historyStore = new HistoryStore();
@@ -202,10 +207,64 @@ class HeadroomIndicator extends PanelMenu.Button {
             height: PANEL_RING,
             y_align: Clutter.ActorAlign.CENTER,
         });
+        this._panelTag = label('', 'headroom-panel-tag');
         this._panelLabel = label('', 'headroom-panel-label');
         panelBox.add_child(this._panelRing);
+        panelBox.add_child(this._panelTag);
         panelBox.add_child(this._panelLabel);
         this.add_child(panelBox);
+        this._panelBox = panelBox;
+    }
+
+    vfunc_event(event) {
+        const type = event.type();
+        if (type === Clutter.EventType.BUTTON_PRESS &&
+            event.get_button() === Clutter.BUTTON_MIDDLE &&
+            this._settings?.get_boolean('middle-click-refresh')) {
+            this._refreshFromPanel();
+            return Clutter.EVENT_STOP;
+        }
+        if (type === Clutter.EventType.SCROLL &&
+            this._settings?.get_boolean('scroll-to-switch'))
+            return this._onScroll(event);
+        return super.vfunc_event(event);
+    }
+
+    _refreshFromPanel() {
+        // Dim the indicator while it checks, since the menu's spinner is hidden.
+        this._panelBox.opacity = 128;
+        this.refresh();
+    }
+
+    _onScroll(event) {
+        let steps = 0;
+        switch (event.get_scroll_direction()) {
+        case Clutter.ScrollDirection.UP:
+            steps = -1;
+            break;
+        case Clutter.ScrollDirection.DOWN:
+            steps = 1;
+            break;
+        case Clutter.ScrollDirection.SMOOTH: {
+            const [, dy] = event.get_scroll_delta();
+            const acc = accumulateScroll(this._scrollPending, dy);
+            this._scrollPending = acc.pending;
+            steps = acc.steps;
+            break;
+        }
+        default:
+            return Clutter.EVENT_PROPAGATE;
+        }
+        if (steps) {
+            const next = cycleChoice(this._panelChoices(), this._settings.get_string('panel-limit'), steps);
+            if (next)
+                this._settings.set_string('panel-limit', next);
+        }
+        return Clutter.EVENT_STOP;
+    }
+
+    _panelChoices() {
+        return panelChoices(this._result?.usage ?? null, {models: this._settings.get_boolean('show-models')});
     }
 
     // --- Menu ------------------------------------------------------------
@@ -503,6 +562,8 @@ class HeadroomIndicator extends PanelMenu.Button {
     _setBusy(busy) {
         this._busy = busy;
         this._refreshButton?.setBusy(busy);
+        if (!busy && this._panelBox)
+            this._panelBox.opacity = 255;
     }
 
     /**
@@ -598,13 +659,16 @@ class HeadroomIndicator extends PanelMenu.Button {
         const hours = primary?.label === 'Session' ? SESSION_HOURS : WEEK_HOURS;
         const shown = p => (showRemaining ? Math.max(0, 100 - p) : p);
 
-        // Panel
+        // Panel: the limit picked by scrolling or in the preferences.
+        const panel = resolvePanelChoice(this._panelChoices(), this._settings.get_string('panel-limit'));
         this._panelRing.visible = mode !== 'percent';
         this._panelLabel.visible = mode !== 'icon';
-        if (primary) {
-            this._panelLabel.text = `${Math.round(shown(primary.percent))}%`;
-            this._panelRing.setValue(primary.percent / 100, animate);
-            const sev = colors && primary.percent >= 75 ? primary.percent : null;
+        this._panelTag.text = panel?.tag ?? '';
+        this._panelTag.visible = Boolean(panel?.tag);
+        if (panel) {
+            this._panelLabel.text = `${Math.round(shown(panel.percent))}%`;
+            this._panelRing.setValue(panel.percent / 100, animate);
+            const sev = colors && panel.percent >= 75 ? panel.percent : null;
             setSeverity(this._panelRing, sev);
             setSeverity(this._panelLabel, sev);
         } else {
@@ -933,9 +997,19 @@ export default class HeadroomExtension extends Extension {
     enable() {
         this._indicator = new HeadroomIndicator(this);
         Main.panel.addToStatusArea(this.uuid, this._indicator);
+
+        // Empty by default; set in the preferences. Mutter follows changes
+        // to the key on its own.
+        this._settings = this.getSettings();
+        Main.wm.addKeybinding(MENU_SHORTCUT_KEY, this._settings,
+            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+            Shell.ActionMode.NORMAL | Shell.ActionMode.OVERVIEW,
+            () => this._indicator?.menu.toggle());
     }
 
     disable() {
+        Main.wm.removeKeybinding(MENU_SHORTCUT_KEY);
+        this._settings = null;
         this._indicator?.destroy();
         this._indicator = null;
     }

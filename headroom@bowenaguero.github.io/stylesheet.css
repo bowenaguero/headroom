@@ -23,6 +23,14 @@
   font-feature-settings: "tnum";
 }
 
+/* Names the limit on show when it is not the session. */
+.headroom-panel-tag {
+  font-size: 0.85em;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.7);
+  margin-right: -2px;
+}
+
 .headroom-panel-ring.headroom-warn { -headroom-fill-color: #f5c451; }
 .headroom-panel-ring.headroom-high { -headroom-fill-color: #ff9d5c; }
 .headroom-panel-ring.headroom-critical { -headroom-fill-color: #ff6b81; }
