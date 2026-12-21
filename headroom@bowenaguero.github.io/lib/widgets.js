@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 //
 // Small custom widgets for the indicator and its menu: a ring gauge drawn
-// with Cairo, a slim meter, and a round icon button. Colors come from the
-// stylesheet so they follow the shell theme.
+// with Cairo, a slim meter, a usage sparkline, and a round icon button.
+// Colors come from the stylesheet so they follow the shell theme.
 
 import Clutter from 'gi://Clutter';
 import GObject from 'gi://GObject';
@@ -195,6 +195,115 @@ export const Meter = GObject.registerClass({
 
     get fill() {
         return this._fill;
+    }
+});
+
+/**
+ * A small line chart of usage over a window. Takes segments of [x, y] points
+ * with both axes from 0 to 1 (see sparklineSegments in history.js).
+ *
+ * Style properties (all optional):
+ *   -headroom-line-width   stroke width
+ *   -headroom-fill-color   line; the area under it uses the same color, faded
+ *   -headroom-track-color  baseline and the 100% guide
+ *   -headroom-marker-color "now" line
+ */
+export const Sparkline = GObject.registerClass({
+    GTypeName: 'HeadroomSparkline',
+}, class Sparkline extends St.DrawingArea {
+    _init(params = {}) {
+        super._init(params);
+        this._segments = [];
+        this._now = -1;
+    }
+
+    /**
+     * @param {Array<Array<[number, number]>>} segments points to draw
+     * @param {number} now x of the current time, or -1 to hide the line
+     */
+    setData(segments, now = -1) {
+        this._segments = segments ?? [];
+        this._now = now;
+        this.queue_repaint();
+    }
+
+    vfunc_style_changed() {
+        super.vfunc_style_changed();
+        this.queue_repaint();
+    }
+
+    vfunc_repaint() {
+        const cr = this.get_context();
+        const [w, h] = this.get_surface_size();
+        const node = this.get_theme_node();
+        const fg = node.get_foreground_color();
+        const lineWidth = lookupLength(node, '-headroom-line-width', 2);
+        const color = lookupColor(node, '-headroom-fill-color') ?? fg;
+        const track = lookupColor(node, '-headroom-track-color');
+
+        // Leave room for the stroke so the line is not clipped at 0% or 100%.
+        const pad = lineWidth;
+        const X = x => pad + x * (w - 2 * pad);
+        const Y = y => h - pad - y * (h - 2 * pad);
+
+        // Baseline and the limit.
+        cr.setLineWidth(1);
+        if (track)
+            setSource(cr, track);
+        else
+            setSource(cr, fg, 0.2);
+        cr.moveTo(X(0), Math.round(Y(0)) + 0.5);
+        cr.lineTo(X(1), Math.round(Y(0)) + 0.5);
+        cr.stroke();
+        cr.setDash([2, 3], 0);
+        cr.moveTo(X(0), Math.round(Y(1)) + 0.5);
+        cr.lineTo(X(1), Math.round(Y(1)) + 0.5);
+        cr.stroke();
+        cr.setDash([], 0);
+
+        // Where we are in the window.
+        if (this._now >= 0) {
+            const marker = lookupColor(node, '-headroom-marker-color');
+            if (marker)
+                setSource(cr, marker);
+            else
+                setSource(cr, fg, 0.35);
+            const x = Math.round(X(Math.min(1, this._now))) + 0.5;
+            cr.moveTo(x, Y(1));
+            cr.lineTo(x, Y(0));
+            cr.stroke();
+        }
+
+        cr.setLineCap(1); // CAIRO_LINE_CAP_ROUND
+        cr.setLineJoin(1); // CAIRO_LINE_JOIN_ROUND
+
+        for (const seg of this._segments) {
+            if (seg.length === 0)
+                continue;
+            // Area under the line.
+            cr.moveTo(X(seg[0][0]), Y(0));
+            for (const [x, y] of seg)
+                cr.lineTo(X(x), Y(y));
+            cr.lineTo(X(seg[seg.length - 1][0]), Y(0));
+            cr.closePath();
+            setSource(cr, color, 0.18);
+            cr.fill();
+
+            // The line itself; a lone reading is drawn as a dot.
+            setSource(cr, color);
+            cr.setLineWidth(lineWidth);
+            if (seg.length === 1) {
+                cr.arc(X(seg[0][0]), Y(seg[0][1]), lineWidth, 0, 2 * Math.PI);
+                cr.fill();
+            } else {
+                cr.moveTo(X(seg[0][0]), Y(seg[0][1]));
+                for (const [x, y] of seg.slice(1))
+                    cr.lineTo(X(x), Y(y));
+                cr.stroke();
+            }
+        }
+
+        cr.$dispose();
     }
 });
 
