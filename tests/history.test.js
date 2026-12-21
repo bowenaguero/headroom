@@ -4,8 +4,8 @@
 import System from 'system';
 
 import {
-    MAX_SAMPLES, emptyHistory, isNewWindow, parseHistory, recordSample,
-    samplesFor, serializeHistory, sparklineSegments, thinSamples,
+    MAX_SAMPLES, burnRate, emptyHistory, formatRate, isNewWindow, parseHistory,
+    recordSample, samplesFor, serializeHistory, sparklineSegments, thinSamples,
 } from '../headroom@bowenaguero.github.io/lib/history.js';
 
 let failures = 0;
@@ -27,6 +27,11 @@ function eq(actual, expected, msg = '') {
     const b = JSON.stringify(expected);
     if (a !== b)
         throw new Error(`${msg} expected ${b}, got ${a}`);
+}
+
+function near(actual, expected, tolerance = 1e-6) {
+    if (actual === null || Math.abs(actual - expected) > tolerance)
+        throw new Error(`expected ~${expected}, got ${actual}`);
 }
 
 const NOW = new Date('2026-12-20T12:00:00Z');
@@ -163,6 +168,31 @@ test('samplesFor hides expired windows', () => {
     eq(samplesFor(null, 'session', 5, NOW), []);
 });
 
+test('burnRate fits the recent slope', () => {
+    // 2 points every 5 minutes: 24 points per hour.
+    const samples = [-25, -20, -15, -10, -5, 0].map(m => ({t: T + m * 60000, p: 40 + (m + 25) * 0.4}));
+    near(burnRate(samples, NOW), 24);
+    // Older readings outside the last 30 minutes are ignored.
+    const withOld = [{t: T - 90 * 60000, p: 0}, ...samples];
+    near(burnRate(withOld, NOW), 24);
+});
+
+test('burnRate is null when history is thin', () => {
+    const s = m => ({t: T + m * 60000, p: 10 - m});
+    eq(burnRate([], NOW), null);
+    eq(burnRate([s(-10), s(0)], NOW), null); // too few
+    eq(burnRate([s(-6), s(-3), s(0)], NOW), null); // too short a span
+    eq(burnRate([s(-60), s(-50), s(-40)], NOW), null); // too old
+    eq(burnRate([s(-12), s(-6), s(0)], NOW) !== null, true);
+});
+
+test('burnRate never goes negative and is zero when idle', () => {
+    const flat = [-20, -10, 0].map(m => ({t: T + m * 60000, p: 30}));
+    eq(burnRate(flat, NOW), 0);
+    const down = [-20, -10, 0].map(m => ({t: T + m * 60000, p: 30 - m}));
+    eq(burnRate(down, NOW), 0);
+});
+
 test('sparklineSegments places points on the window and breaks at gaps', () => {
     // 5h window ending at RESET, so it started 150 minutes ago.
     const samples = [-150, -120, -115, -10, 0].map(m => ({t: T + m * 60000, p: 50}));
@@ -178,6 +208,15 @@ test('sparklineSegments without a reset time ends at now and clamps y', () => {
     const segs = sparklineSegments(samples, null, 5, 3600e3, NOW);
     eq(segs, [[[0.8, 1], [1, 0]]]);
     eq(sparklineSegments([], RESET, 5, 1, NOW), []);
+});
+
+test('formatRate', () => {
+    eq(formatRate(null), '');
+    eq(formatRate(0), 'Idle lately');
+    eq(formatRate(0.01), 'Idle lately');
+    eq(formatRate(4.26), '+4.3% per hour lately');
+    eq(formatRate(18.4), '+18% per hour lately');
+    eq(formatRate(0.5, 'day'), '+12% per day lately');
 });
 
 print(`\n${passes} passed, ${failures} failed`);
