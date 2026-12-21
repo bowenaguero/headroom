@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 //
 // A small local log of usage readings, one series per limit window, used to
-// draw the history line in the menu and to spot when a window resets. Pure functions only, so it can be tested with plain
+// draw the history line in the menu, estimate the recent burn rate and spot
+// when a window resets. Pure functions only, so it can be tested with plain
 // gjs; the extension reads and writes the JSON file.
 
 export const HISTORY_VERSION = 1;
@@ -182,6 +183,46 @@ export function samplesFor(history, key, lengthHours, now = new Date()) {
 }
 
 /**
+ * Estimates how fast usage is climbing, from a least-squares fit to the
+ * readings of the last `spanMinutes`. Returns null when there is too little
+ * recent data to say: fewer than `minSamples` readings, or readings covering
+ * less than `minSpanMinutes`.
+ *
+ * @param {Array<{t: number, p: number}>} samples samples, oldest first
+ * @param {Date} [now] current time, for tests
+ * @param {object} [options] tuning
+ * @param {number} [options.spanMinutes] how far back to look
+ * @param {number} [options.minSpanMinutes] least time the readings must cover
+ * @param {number} [options.minSamples] fewest readings to trust
+ * @returns {number|null} percentage points per hour, never negative
+ */
+export function burnRate(samples, now = new Date(), {spanMinutes = 30, minSpanMinutes = 10, minSamples = 3} = {}) {
+    const t = now.getTime();
+    const recent = samples.filter(s => s.t <= t && t - s.t <= spanMinutes * 60000);
+    if (recent.length < minSamples)
+        return null;
+    const span = recent[recent.length - 1].t - recent[0].t;
+    if (span < minSpanMinutes * 60000)
+        return null;
+
+    // Fit in hours relative to the first sample to keep the numbers small.
+    const xs = recent.map(s => (s.t - recent[0].t) / 3600e3);
+    const ys = recent.map(s => s.p);
+    const n = xs.length;
+    const mx = xs.reduce((a, b) => a + b, 0) / n;
+    const my = ys.reduce((a, b) => a + b, 0) / n;
+    let num = 0;
+    let den = 0;
+    for (let i = 0; i < n; i++) {
+        num += (xs[i] - mx) * (ys[i] - my);
+        den += (xs[i] - mx) ** 2;
+    }
+    if (den === 0)
+        return null;
+    return Math.max(0, num / den);
+}
+
+/**
  * Turns samples into line segments for drawing, with x and y from 0 to 1.
  * The x axis runs from the start of the window to its reset, and a gap
  * longer than `gapMs` between readings (the computer was asleep, or offline)
@@ -214,4 +255,22 @@ export function sparklineSegments(samples, resetsAt, lengthHours, gapMs, now = n
         prevT = s.t;
     }
     return segments;
+}
+
+/**
+ * Formats a burn rate for display: per hour for the session, per day for
+ * the week. Rates that round to zero read as "Idle".
+ *
+ * @param {number|null} ratePerHour percentage points per hour
+ * @param {'hour'|'day'} unit unit to show
+ * @returns {string}
+ */
+export function formatRate(ratePerHour, unit = 'hour') {
+    if (ratePerHour === null || ratePerHour === undefined)
+        return '';
+    const value = unit === 'day' ? ratePerHour * 24 : ratePerHour;
+    const rounded = value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
+    if (rounded <= 0)
+        return 'Idle lately';
+    return `+${rounded}% per ${unit} lately`;
 }

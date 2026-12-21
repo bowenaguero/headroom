@@ -17,7 +17,7 @@ and get a heads-up before you run out.
 
 <br>
 
-<img src="docs/menu.png" alt="Headroom's menu open from the top bar: a ring showing the current session at 78% used, resetting in 1 hour 30 minutes, a warning that it runs out in about 59 minutes at this pace, then weekly limits for all models, Fable and Opus, and extra usage spend this month" width="420">
+<img src="docs/menu.png" alt="Headroom's menu open from the top bar: a ring showing the current session at 62% used, resetting in 2 hours 10 minutes, a warning that it runs out in about 55 minutes at your current pace, a chart of usage so far this session with a dashed line showing where it is heading, then weekly limits for all models, Fable and Opus, and extra usage spend this month" width="420">
 
 </div>
 
@@ -50,7 +50,7 @@ A large ring for the current session, then bars for the weekly limit, each per-m
 <td valign="top">
 
 **Pace forecast**<br>
-Headroom tells you if you're on pace to last, or when you'll run out at your current pace, like *Runs out in ~59m at this pace*. A tick on each bar shows how far through the window you are.
+Headroom tells you if you're on pace to last, or when you'll run out, like *Runs out in ~55m at your current pace*. The forecast follows how fast you've used Claude over the last half hour, and falls back to your average for the window until it has enough readings. A tick on each bar shows how far through the window you are.
 
 </td>
 <td valign="top">
@@ -64,7 +64,7 @@ Every window shows when it resets, like *Resets in 1h 30m* or *Resets Wed 23:45*
 <td valign="top">
 
 **Usage history**<br>
-A small chart of your current session (or week) so far, with gaps where your computer was asleep or offline. Readings are kept on your computer only.
+A small chart of your current session (or week) so far, with your recent rate, like *+12% per hour lately*, and a dashed line showing where you're heading. Readings are kept on your computer only.
 
 </td>
 <td valign="top">

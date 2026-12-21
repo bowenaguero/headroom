@@ -200,7 +200,9 @@ export const Meter = GObject.registerClass({
 
 /**
  * A small line chart of usage over a window. Takes segments of [x, y] points
- * with both axes from 0 to 1 (see sparklineSegments in history.js).
+ * with both axes from 0 to 1 (see sparklineSegments in history.js), and an
+ * optional projection: a dashed line from the last point to where usage is
+ * heading by the end of the window.
  *
  * Style properties (all optional):
  *   -headroom-line-width   stroke width
@@ -215,15 +217,18 @@ export const Sparkline = GObject.registerClass({
         super._init(params);
         this._segments = [];
         this._now = -1;
+        this._projection = null;
     }
 
     /**
      * @param {Array<Array<[number, number]>>} segments points to draw
      * @param {number} now x of the current time, or -1 to hide the line
+     * @param {[number, number]|null} projection end point of the dashed line
      */
-    setData(segments, now = -1) {
+    setData(segments, now = -1, projection = null) {
         this._segments = segments ?? [];
         this._now = now;
+        this._projection = projection;
         this.queue_repaint();
     }
 
@@ -301,6 +306,18 @@ export const Sparkline = GObject.registerClass({
                     cr.lineTo(X(x), Y(y));
                 cr.stroke();
             }
+        }
+
+        // Where usage is heading at the recent rate.
+        const last = this._segments.at(-1)?.at(-1);
+        if (last && this._projection) {
+            setSource(cr, color, 0.7);
+            cr.setLineWidth(Math.max(1, lineWidth * 0.75));
+            cr.setDash([3, 3], 0);
+            cr.moveTo(X(last[0]), Y(last[1]));
+            cr.lineTo(X(this._projection[0]), Y(this._projection[1]));
+            cr.stroke();
+            cr.setDash([], 0);
         }
 
         cr.$dispose();
