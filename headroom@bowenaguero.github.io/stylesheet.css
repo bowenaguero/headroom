@@ -6,6 +6,19 @@
  * own color, and accents are mid-tone.
  *
  * Accent scale:  teal (plenty left) -> amber -> tangerine -> rose (almost out)
+ *
+ * Hierarchy in the menu, loudest first:
+ *   1. the hero: usage ring, and when the window resets or runs out
+ *   2. its history chart
+ *   3. everything else (weekly and per-model limits, extra usage, Claude
+ *      Code), in regular weight and smaller type
+ * Color is spent on meaning. Teal is usage that is fine; amber, tangerine and
+ * rose appear only when something runs high. Labels, captions and the chrome
+ * stay grey.
+ *
+ * Type scale:  2.1em hero number, 1.3em headline, 1em body, 0.88em detail,
+ *              0.8em caption, 0.72em section titles in capitals.
+ * Spacing:     4px steps; sections sit 14px apart, split by a hairline.
  */
 
 /* ---- Top bar ---------------------------------------------------------- */
@@ -42,27 +55,29 @@
 
 .headroom-card {
   min-width: 340px;
-  padding: 6px 14px 4px 14px;
-  spacing: 14px;
+  padding: 4px 14px 2px 14px;
+  spacing: 12px;
 }
 
 .headroom-header {
   spacing: 8px;
+  padding: 0 0 0 4px;
 }
 
 .headroom-wordmark {
-  font-weight: 800;
-  font-size: 1.05em;
-  letter-spacing: 0.3px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
 }
 
+/* The plan is context, not news: neutral, small. */
 .headroom-pill {
-  font-size: 0.78em;
+  font-size: 0.72em;
   font-weight: 700;
-  padding: 2px 8px;
+  letter-spacing: 0.4px;
+  padding: 1px 7px;
   border-radius: 99px;
-  color: #26a69a;
-  background-color: rgba(38, 166, 154, 0.16);
+  color: rgba(127, 127, 127, 1);
+  background-color: rgba(127, 127, 127, 0.16);
 }
 
 .headroom-icon-button {
@@ -84,11 +99,34 @@
   icon-size: 16px;
 }
 
+/* Offline or signed out with a reading still on screen */
+
+.headroom-notice {
+  spacing: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  color: #e8a317;
+  background-color: rgba(232, 163, 23, 0.14);
+}
+
+.headroom-notice-icon {
+  icon-size: 14px;
+}
+
+.headroom-notice-text {
+  font-size: 0.85em;
+  font-weight: 700;
+}
+
 /* Hero */
 
+.headroom-primary {
+  spacing: 12px;
+}
+
 .headroom-hero {
-  spacing: 18px;
-  padding: 6px 4px 4px 4px;
+  spacing: 20px;
+  padding: 4px 4px 0 4px;
 }
 
 .headroom-hero-ring {
@@ -103,7 +141,7 @@
 .headroom-hero-ring.headroom-critical { -headroom-fill-color: #e5455f; }
 
 .headroom-hero-value {
-  font-size: 1.9em;
+  font-size: 2.1em;
   font-weight: 800;
   font-feature-settings: "tnum";
 }
@@ -111,92 +149,127 @@
 .headroom-hero-unit {
   font-size: 0.8em;
   font-weight: 600;
+  color: rgba(127, 127, 127, 1);
 }
 
 .headroom-hero-info {
-  spacing: 3px;
+  spacing: 2px;
 }
 
 .headroom-eyebrow {
-  font-size: 0.78em;
+  font-size: 0.72em;
   font-weight: 800;
   letter-spacing: 1px;
-  color: #26a69a;
+  color: rgba(127, 127, 127, 1);
+  margin-bottom: 2px;
 }
 
-.headroom-hero-reset {
-  font-size: 1.15em;
-  font-weight: 700;
+.headroom-hero-headline {
+  font-size: 1.3em;
+  font-weight: 800;
 }
 
-.headroom-dim {
+.headroom-hero-headline.headroom-warn { color: #e8a317; }
+.headroom-hero-headline.headroom-high { color: #f0773a; }
+.headroom-hero-headline.headroom-critical { color: #e5455f; }
+
+.headroom-hero-detail {
   font-size: 0.88em;
   color: rgba(127, 127, 127, 1);
 }
 
-.headroom-chip {
+.headroom-pace {
+  spacing: 7px;
   margin-top: 8px;
-  padding: 4px 10px;
-  border-radius: 99px;
-  font-size: 0.85em;
-  font-weight: 700;
 }
 
-.headroom-chip-cool { color: #26a69a; background-color: rgba(38, 166, 154, 0.16); }
-.headroom-chip-steady { color: #3c8ce7; background-color: rgba(60, 140, 231, 0.16); }
-.headroom-chip-hot { color: #e8a317; background-color: rgba(232, 163, 23, 0.18); }
-.headroom-chip-limited { color: #e5455f; background-color: rgba(229, 69, 95, 0.18); }
+.headroom-pace-text {
+  font-size: 0.88em;
+  font-weight: 600;
+}
 
-/* History */
+.headroom-pace-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 99px;
+}
+
+.headroom-pace-cool { background-color: #26a69a; }
+.headroom-pace-steady { background-color: #3c8ce7; }
+
+/* History: part of the hero, so no section title, just a caption. */
 
 .headroom-history {
-  spacing: 6px;
+  spacing: 4px;
   padding: 0 4px;
 }
 
 .headroom-sparkline {
   -headroom-line-width: 2px;
   -headroom-fill-color: #26a69a;
-  -headroom-track-color: rgba(127, 127, 127, 0.28);
-  -headroom-marker-color: rgba(127, 127, 127, 0.6);
+  -headroom-track-color: rgba(127, 127, 127, 0.24);
+  -headroom-marker-color: rgba(127, 127, 127, 0.55);
 }
 
 .headroom-sparkline.headroom-warn { -headroom-fill-color: #e8a317; }
 .headroom-sparkline.headroom-high { -headroom-fill-color: #f0773a; }
 .headroom-sparkline.headroom-critical { -headroom-fill-color: #e5455f; }
 
-.headroom-history-empty {
-  padding: 4px 0;
+.headroom-caption {
+  font-size: 0.8em;
+  color: rgba(127, 127, 127, 1);
 }
 
-/* Message state */
+.headroom-empty {
+  font-size: 0.85em;
+  color: rgba(127, 127, 127, 1);
+  padding: 2px 0;
+}
+
+/* Message state: signed out, offline, first load */
 
 .headroom-message {
-  spacing: 6px;
-  padding: 14px 8px 10px 8px;
+  spacing: 4px;
+  padding: 16px 8px 10px 8px;
+}
+
+.headroom-message-badge {
+  width: 64px;
+  height: 64px;
+  border-radius: 99px;
+  margin-bottom: 10px;
 }
 
 .headroom-message-icon {
-  icon-size: 40px;
-  color: #26a69a;
-  margin-bottom: 4px;
+  icon-size: 30px;
 }
+
+.headroom-tone-accent { color: #26a69a; background-color: rgba(38, 166, 154, 0.16); }
+.headroom-tone-warn { color: #e8a317; background-color: rgba(232, 163, 23, 0.16); }
+.headroom-tone-neutral { color: rgba(127, 127, 127, 1); background-color: rgba(127, 127, 127, 0.16); }
 
 .headroom-message-title {
   font-weight: 800;
-  font-size: 1.05em;
+  font-size: 1.15em;
 }
 
 .headroom-message-body {
   font-size: 0.9em;
   text-align: center;
+  width: 290px;
+}
+
+.headroom-message-detail {
+  font-size: 0.8em;
+  text-align: center;
   color: rgba(127, 127, 127, 1);
-  width: 300px;
+  width: 290px;
+  margin-top: 2px;
 }
 
 .headroom-message-button {
-  margin-top: 8px;
-  padding: 6px 16px;
+  margin-top: 12px;
+  padding: 7px 18px;
   border-radius: 99px;
   font-weight: 700;
   color: #ffffff;
@@ -208,27 +281,34 @@
   background-color: #2bbbad;
 }
 
-/* Weekly limits and extra usage */
+/* Secondary sections: weekly limits, extra usage, Claude Code */
 
-.headroom-details {
+.headroom-details,
+.headroom-local {
   spacing: 8px;
-  padding: 12px 4px 0 4px;
-  border-top: 1px solid rgba(127, 127, 127, 0.18);
+  padding: 14px 4px 0 4px;
+  border-top: 1px solid rgba(127, 127, 127, 0.16);
 }
 
 .headroom-section-head {
   margin-top: 2px;
+  margin-bottom: 2px;
 }
 
 .headroom-section-title {
-  font-size: 0.78em;
+  font-size: 0.72em;
   font-weight: 800;
   letter-spacing: 1px;
   color: rgba(127, 127, 127, 1);
 }
 
+.headroom-section-meta {
+  font-size: 0.8em;
+  color: rgba(127, 127, 127, 1);
+}
+
 .headroom-limits {
-  spacing: 9px;
+  spacing: 8px;
 }
 
 .headroom-limit-row {
@@ -237,14 +317,19 @@
 
 .headroom-limit-name {
   min-width: 82px;
-  font-weight: 600;
+  font-size: 0.92em;
 }
 
 .headroom-limit-value {
+  font-size: 0.92em;
   font-weight: 600;
   font-feature-settings: "tnum";
   text-align: right;
 }
+
+.headroom-limit-value.headroom-warn { color: #e8a317; }
+.headroom-limit-value.headroom-high { color: #f0773a; }
+.headroom-limit-value.headroom-critical { color: #e5455f; }
 
 .headroom-meter {
   border-radius: 99px;
@@ -262,16 +347,10 @@
 
 .headroom-meter-tick {
   border-radius: 1px;
-  background-color: rgba(127, 127, 127, 0.85);
+  background-color: rgba(127, 127, 127, 0.7);
 }
 
 /* Claude Code usage from local logs */
-
-.headroom-local {
-  spacing: 8px;
-  padding: 12px 4px 0 4px;
-  border-top: 1px solid rgba(127, 127, 127, 0.18);
-}
 
 .headroom-segmented {
   spacing: 2px;
@@ -281,12 +360,15 @@
 }
 
 .headroom-segment {
-  font-size: 0.78em;
+  font-size: 0.75em;
   font-weight: 700;
   padding: 2px 9px;
   border-radius: 99px;
-  color: rgba(127, 127, 127, 1);
   transition-duration: 150ms;
+}
+
+.headroom-segment-idle {
+  color: rgba(127, 127, 127, 1);
 }
 
 .headroom-segment:hover,
@@ -296,17 +378,15 @@
 
 .headroom-segment-active,
 .headroom-segment-active:hover {
-  color: #3c8ce7;
-  background-color: rgba(60, 140, 231, 0.2);
+  background-color: rgba(127, 127, 127, 0.3);
 }
 
 .headroom-local-summary {
-  spacing: 8px;
+  spacing: 6px;
 }
 
 .headroom-local-cost {
-  font-size: 1.15em;
-  font-weight: 800;
+  font-weight: 700;
   font-feature-settings: "tnum";
 }
 
@@ -315,11 +395,12 @@
 }
 
 .headroom-local-fill {
-  background-color: #3c8ce7;
+  background-color: rgba(60, 140, 231, 0.85);
 }
 
 .headroom-local-models {
-  font-size: 0.82em;
+  font-size: 0.8em;
+  color: rgba(127, 127, 127, 1);
 }
 
 /* Footer */
@@ -327,12 +408,17 @@
 .headroom-footer {
   spacing: 7px;
   padding: 10px 4px 2px 4px;
-  border-top: 1px solid rgba(127, 127, 127, 0.18);
+  border-top: 1px solid rgba(127, 127, 127, 0.16);
+}
+
+.headroom-footer-text {
+  font-size: 0.8em;
+  color: rgba(127, 127, 127, 1);
 }
 
 .headroom-status-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 99px;
 }
 
@@ -340,7 +426,7 @@
 .headroom-status-error { background-color: #e8a317; }
 
 .headroom-link {
-  font-size: 0.88em;
+  font-size: 0.82em;
   font-weight: 700;
   color: #26a69a;
   padding: 3px 8px;
