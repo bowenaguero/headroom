@@ -75,6 +75,7 @@ export default class HeadroomPreferences extends ExtensionPreferences {
 
         page.add(this._accountGroup(window, settings));
         page.add(this._displayGroup(settings));
+        page.add(this._refreshGroup(settings));
         page.add(this._notificationGroup(window, settings));
 
         const about = new Adw.PreferencesGroup({
@@ -153,12 +154,25 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         group.add(switchRow(settings, 'show-models', 'Per-model limits',
             'List weekly limits for individual models in the menu'));
 
+        return group;
+    }
+
+    _refreshGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: 'Refresh',
+            description: 'Failed checks always back off, and a rate limit from Claude is waited out.',
+        });
+
         const refresh = new Adw.SpinRow({
             title: 'Refresh every (seconds)',
+            subtitle: 'The normal pace between checks',
             adjustment: new Gtk.Adjustment({lower: 60, upper: 3600, step_increment: 30, page_increment: 300}),
         });
         settings.bind('refresh-interval', refresh, 'value', Gio.SettingsBindFlags.DEFAULT);
         group.add(refresh);
+
+        group.add(switchRow(settings, 'adaptive-refresh', 'Adapt to activity',
+            'Check up to 4× as often near a limit or while usage climbs, and up to 4× less often when nothing changes or you’re away. Never more than once a minute.'));
 
         return group;
     }

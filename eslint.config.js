@@ -8,6 +8,7 @@ export default [
             sourceType: 'module',
             globals: {
                 console: 'readonly',
+                global: 'readonly',
                 print: 'readonly',
                 printerr: 'readonly',
                 log: 'readonly',

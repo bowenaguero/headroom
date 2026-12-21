@@ -13,6 +13,7 @@ import GLib from 'gi://GLib';
 import Soup from 'gi://Soup?version=3.0';
 
 import {parseCredentials, parseExtraUsage, parseUsage, pickOrganization} from './usage.js';
+import {parseRetryAfter} from './polling.js';
 import {lookupSessionKey} from './secret.js';
 
 Gio._promisify(Soup.Session.prototype, 'send_and_read_async');
@@ -202,7 +203,9 @@ export class UsageClient {
 
         const bytes = await this._session.send_and_read_async(
             message, GLib.PRIORITY_DEFAULT, cancellable);
-        const status = message.get_status();
+        // status_code, not get_status(): GJS throws converting codes that the
+        // Soup.Status enum lacks, such as 429.
+        const status = message.status_code;
 
         if (status === Soup.Status.UNAUTHORIZED || status === Soup.Status.FORBIDDEN) {
             const err = new UsageError(
@@ -213,6 +216,7 @@ export class UsageClient {
         if (status === 429) {
             const err = new UsageError('Rate limited by Claude. Headroom will retry later.');
             err.status = status;
+            err.retryAfter = parseRetryAfter(message.get_response_headers().get_one('Retry-After'));
             throw err;
         }
         if (status < 200 || status >= 300) {
