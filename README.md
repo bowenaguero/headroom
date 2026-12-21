@@ -83,6 +83,9 @@ Scroll over the ring to switch between the session, the weekly limit and each pe
 </td>
 <td valign="top">
 
+**Claude Code usage by project**<br>
+Tokens and an estimated cost for today or the last 7 days, split by project and model, read from Claude Code's logs on your computer. Costs are estimates at API list prices, handy for seeing where your usage goes even on a subscription.
+
 </td>
 </tr>
 <tr>
@@ -232,6 +235,7 @@ gnome-extensions prefs headroom@bowenaguero.github.io
 | Adapt to activity | On | Speed up or slow down from that pace (see below) |
 | Usage alerts | On, at 75, 90 and 95% | Notify when the session or weekly limit crosses a threshold |
 | Reset alerts | On | Notify when a limit resets after passing your lowest threshold (needs usage alerts on) |
+| Usage by project and model | On | Show Claude Code tokens and estimated cost from the logs on this computer |
 | Scroll to switch limits | On | Scroll over the indicator to change the top bar limit |
 | Middle-click to refresh | On | Middle-click the indicator to check your usage now |
 | Open the menu | Off | A keyboard shortcut, such as Super+U, that opens Headroom's menu |
@@ -279,6 +283,7 @@ gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom toggle-
 
 - Headroom connects only to Anthropic (`api.anthropic.com` and `claude.ai`), over HTTPS, and only to read your usage.
 - There is no telemetry, no analytics, and no other network traffic.
+- Claude Code usage is read from the session logs in the Claude Code folder (`projects/`), in place, and only token counts, model names, times and project folder names are kept, in memory. Prompts, replies and code are skipped and never stored or sent. Turn it off under **Usage by project and model**.
 - Usage history (percentages and times only) is kept in `~/.cache/headroom/history.json` and never leaves your computer. Delete the file to clear it.
 - Your session key stays in your keyring. Your Claude Code token is read from disk when needed and never copied anywhere.
 

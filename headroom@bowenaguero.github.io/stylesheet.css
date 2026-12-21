@@ -265,6 +265,63 @@
   background-color: rgba(127, 127, 127, 0.85);
 }
 
+/* Claude Code usage from local logs */
+
+.headroom-local {
+  spacing: 8px;
+  padding: 12px 4px 0 4px;
+  border-top: 1px solid rgba(127, 127, 127, 0.18);
+}
+
+.headroom-segmented {
+  spacing: 2px;
+  padding: 2px;
+  border-radius: 99px;
+  background-color: rgba(127, 127, 127, 0.14);
+}
+
+.headroom-segment {
+  font-size: 0.78em;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 99px;
+  color: rgba(127, 127, 127, 1);
+  transition-duration: 150ms;
+}
+
+.headroom-segment:hover,
+.headroom-segment:focus {
+  background-color: rgba(127, 127, 127, 0.18);
+}
+
+.headroom-segment-active,
+.headroom-segment-active:hover {
+  color: #3c8ce7;
+  background-color: rgba(60, 140, 231, 0.2);
+}
+
+.headroom-local-summary {
+  spacing: 8px;
+}
+
+.headroom-local-cost {
+  font-size: 1.15em;
+  font-weight: 800;
+  font-feature-settings: "tnum";
+}
+
+.headroom-local-name {
+  width: 96px;
+}
+
+.headroom-local-fill {
+  background-color: #3c8ce7;
+}
+
+.headroom-local-models {
+  font-size: 0.82em;
+}
+
 /* Footer */
 
 .headroom-footer {
