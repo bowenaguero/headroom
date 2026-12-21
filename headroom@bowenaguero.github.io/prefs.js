@@ -77,6 +77,7 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         page.add(this._displayGroup(settings));
         page.add(this._refreshGroup(settings));
         page.add(this._notificationGroup(window, settings));
+        page.add(this._localGroup(settings));
 
         const about = new Adw.PreferencesGroup({
             description: 'Headroom is not affiliated with Anthropic. Claude is a trademark of Anthropic PBC.',
@@ -174,6 +175,16 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         group.add(switchRow(settings, 'adaptive-refresh', 'Adapt to activity',
             'Check up to 4× as often near a limit or while usage climbs, and up to 4× less often when nothing changes or you’re away. Never more than once a minute.'));
 
+        return group;
+    }
+
+    _localGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: 'Claude Code usage',
+            description: 'Token counts are read from Claude Code’s logs in the Claude Code folder. Only token counts, model names and project folder names are kept, never prompts or code, and nothing leaves this computer. Costs are estimates at API list prices.',
+        });
+        group.add(switchRow(settings, 'local-analytics', 'Usage by project and model',
+            'Show tokens and estimated cost for today or the last 7 days in the menu'));
         return group;
     }
 

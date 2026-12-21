@@ -71,5 +71,19 @@
       <summary>Notify when a limit resets after running high</summary>
       <description>Sends a notification when the session or weekly limit resets after reaching the lowest alert threshold. Needs notifications-enabled.</description>
     </key>
+    <key name="local-analytics" type="b">
+      <default>true</default>
+      <summary>Show Claude Code usage from local logs</summary>
+      <description>Reads token counts from Claude Code's session logs on this computer to show usage and estimated cost by project and model. Nothing is sent anywhere.</description>
+    </key>
+    <key name="local-analytics-range" type="s">
+      <choices>
+        <choice value="today"/>
+        <choice value="week"/>
+      </choices>
+      <default>'today'</default>
+      <summary>Period shown for Claude Code usage</summary>
+      <description>today, or week for the last seven days.</description>
+    </key>
   </schema>
 </schemalist>
