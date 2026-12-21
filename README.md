@@ -63,6 +63,17 @@ Every window shows when it resets, like *Resets in 1h 30m* or *Resets Wed 23:45*
 <tr>
 <td valign="top">
 
+**Usage history**<br>
+A small chart of your current session (or week) so far, with gaps where your computer was asleep or offline. Readings are kept on your computer only.
+
+</td>
+<td valign="top">
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
 **Alerts before you run out**<br>
 Desktop notifications at 75%, 90% and 95%, or at the thresholds you choose. Each one fires once per climb.
 
@@ -226,6 +237,7 @@ gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom notify-
 
 - Headroom connects only to Anthropic (`api.anthropic.com` and `claude.ai`), over HTTPS, and only to read your usage.
 - There is no telemetry, no analytics, and no other network traffic.
+- Usage history (percentages and times only) is kept in `~/.cache/headroom/history.json` and never leaves your computer. Delete the file to clear it.
 - Your session key stays in your keyring. Your Claude Code token is read from disk when needed and never copied anywhere.
 
 ## FAQ
