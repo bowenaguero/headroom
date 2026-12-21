@@ -52,12 +52,23 @@ On pushes to `main`, the weekly scheduled run and manual runs, a **Canary** job 
 
 ## Releases
 
-The **Release** workflow (`release.yml`) runs when a tag like `v0.3.0` is pushed, or when a release with such a tag is published from the GitHub web UI (Releases → Draft a new release, targeting `main`):
+Releases are cut by [release-please](https://github.com/googleapis/release-please) from Conventional Commit messages. Two workflows are involved.
 
-1. **Check the tag**: the tag must equal `v` + `version-name` in `metadata.json`, and the tagged commit must be on `main`.
-2. **CI**: the full CI workflow above runs against the tagged commit.
-3. **Publish**: takes the exact zip CI tested (not a rebuild), writes `SHA256SUMS`, attests build provenance (public repositories only), and creates the GitHub release, or attaches the files to it if you drafted it on GitHub (your notes are kept). The release notes are the matching `## [x.y.z]` section of `CHANGELOG.md` when there is one, followed by GitHub's generated notes grouped by pull request label (`.github/release.yml`).
+The **Release Please** workflow (`release-please.yml`) runs on every push to `main`:
+
+1. **Update the release pull request**: release-please reads the commits since the last release, works out the next version (`feat` is a minor bump, `fix` and `perf` a patch, and while the version is below 1.0 a breaking change is a minor bump), and opens or updates a `chore: release x.y.z` pull request that bumps `version-name` in `metadata.json` and adds the `CHANGELOG.md` entry. Its configuration is `release-please-config.json`, and `.release-please-manifest.json` holds the last released version.
+2. When that pull request is merged, release-please creates a **draft** release, and the workflow calls the Release workflow below with its tag.
+
+The **Release** workflow (`release.yml`) runs when called that way, or when a tag like `v0.3.0` is pushed by hand:
+
+1. **Check the tag**: the tag must equal `v` + `version-name` in `metadata.json`, and the commit must be on `main`.
+2. **CI**: the full CI workflow above runs against that commit.
+3. **Publish**: takes the exact zip CI tested (not a rebuild), writes `SHA256SUMS`, attests build provenance (public repositories only), attaches the files to the release, and only then publishes it. Publishing a draft is what creates the tag, so `releases/latest` (which the installer downloads from) never points at a release without its zip. The notes are the matching `CHANGELOG.md` entry, followed by install and verify instructions.
 4. **Upload to extensions.gnome.org** (optional, below).
+
+The Release workflow is called directly rather than started by the tag, because tags and releases created with a workflow's own `GITHUB_TOKEN` don't start other workflows. This also means no personal access token is needed. The one side effect is that the release pull request, opened by that same token, doesn't get CI checks of its own; the release run tests the merged commit before anything is published.
+
+If a release run fails, fix the cause and re-run the failed jobs: the draft release waits until it succeeds. Don't publish releases from the GitHub web UI, since they would go live before their zip is attached.
 
 Users can check a download with:
 
@@ -81,7 +92,7 @@ Each release then submits the zip for review on extensions.gnome.org, accepting 
 ## Security and upkeep
 
 - Every action is pinned to a full commit SHA, with the version in a comment. Dependabot (`.github/dependabot.yml`) proposes weekly grouped updates for actions, npm (ESLint) and the Python lint tools, after a 7-day cooldown.
-- Workflows default to read-only tokens. Only the publish job can write (to create the release) and mint an OIDC token (for the attestation). Checkouts don't keep credentials.
+- Workflows default to read-only tokens. Only the release-please job (to open the release pull request and draft the release) and the publish job (to publish it, and mint an OIDC token for the attestation) can write. Checkouts don't keep credentials.
 - The extensions.gnome.org upload job uses a digest-pinned image, because it handles a password.
 - zizmor audits the workflows on every pull request; its exceptions, with reasons, are in `.github/zizmor.yml`.
 - Pull request runs cancel when you push again; runs on `main` and tags never cancel.
@@ -100,9 +111,10 @@ Rulesets for private repositories need a paid plan, so set these up once the rep
 
 **Tag ruleset for `v*`**
 
-- Restrict creation, update and deletion to administrators, so only you can trigger a release and published tags can't be moved.
+- Restrict creation, update and deletion to administrators, and add **GitHub Actions** to the bypass list so the Release workflow can create the tag when it publishes. Published tags then can't be moved.
 
 **Actions settings**
 
-- Settings → Actions → General: allow only actions from GitHub and verified creators (or select actions), require approval for workflows from first-time outside contributors, and keep the default workflow token permission at read-only.
+- Settings → Actions → General: allow only actions from GitHub and verified creators (or select actions), require approval for workflows from first-time outside contributors, and keep the default workflow token permission at read-only. Tick **Allow GitHub Actions to create and approve pull requests**, which release-please needs to open the release pull request, and allow `googleapis/release-please-action` if you restrict actions.
+- If the `release` environment limits which branches and tags can deploy, allow `main`: releases now run from the push to `main`.
 - Settings → Code security: turn on Dependabot alerts, secret scanning and push protection.

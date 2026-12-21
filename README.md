@@ -436,7 +436,7 @@ tests/                gjs tests
 
 </details>
 
-Before opening a pull request, run `make lint` and `make test`, and include a screenshot for any visible change.
+Before opening a pull request, run `make lint` and `make test`, and include a screenshot for any visible change. Pull request titles follow [Conventional Commits](https://www.conventionalcommits.org/) (`feat: …`, `fix: …`), because releases and the changelog are generated from them. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
