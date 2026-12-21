@@ -24,7 +24,7 @@ import {
 import {HistoryStore} from './lib/store.js';
 import {
     crossedThresholds, elapsedFraction, forecast, formatAgo, formatCountdown,
-    formatMoney, primaryWindow, severity, shouldNotifyReset,
+    formatMoney, monthHours, monthlyWindow, primaryWindow, severity, shouldNotifyReset,
 } from './lib/usage.js';
 import {IconButton, Meter, Ring, Sparkline} from './lib/widgets.js';
 
@@ -384,7 +384,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._details.add_child(this._limitsBox);
 
         this._extraHead = box(false, {style_class: 'headroom-section-head'});
-        this._extraHead.add_child(label('EXTRA USAGE', 'headroom-section-title'));
+        this._extraTitle = label('EXTRA USAGE', 'headroom-section-title');
+        this._extraHead.add_child(this._extraTitle);
         this._details.add_child(this._extraHead);
         this._extraRow = new LimitRow('This month');
         this._details.add_child(this._extraRow.actor);
@@ -598,9 +599,11 @@ class HeadroomIndicator extends PanelMenu.Button {
      */
     _recordHistory(usage) {
         const resets = new Map();
+        const monthly = monthlyWindow(usage);
         const windows = [
             ['session', usage.session, SESSION_HOURS],
             ['weekly', usage.weekly, WEEK_HOURS],
+            ['monthly', monthly, monthly ? monthHours(monthly.resetsAt) : 31 * 24],
         ];
         for (const [key, window, hours] of windows) {
             if (!window)
@@ -622,6 +625,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         const windows = [
             ['session', 'session', usage.session],
             ['weekly', 'weekly limit', usage.weekly],
+            ['monthly', 'monthly limit', monthlyWindow(usage)],
         ];
         for (const [key, name, window] of windows) {
             if (!window)
@@ -651,6 +655,8 @@ class HeadroomIndicator extends PanelMenu.Button {
                 'Your Claude session is fresh again', 'session'],
             ['weekly', WEEK_HOURS, usage.weekly,
                 'Your weekly Claude limit has reset', 'weekly limit'],
+            ['monthly', 31 * 24, monthlyWindow(usage),
+                'Your monthly Claude limit has reset', 'monthly limit'],
         ];
         for (const [key, hours, window, title, name] of windows) {
             const reset = resets.get(key);
@@ -670,6 +676,9 @@ class HeadroomIndicator extends PanelMenu.Button {
         const h24 = this._interface.get_string('clock-format') === '24h';
         const time = dt.format(h24 ? '%H:%M' : '%-l:%M %p');
         const hoursAway = (date.getTime() - Date.now()) / 3600e3;
+        // A weekday is enough within the week; further out, name the date.
+        if (hoursAway > 6 * 24)
+            return `${dt.format('%a %b %-d')} ${time}`;
         return hoursAway > 20 ? `${dt.format('%a')} ${time}` : time;
     }
 
@@ -681,7 +690,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         const mode = this._settings.get_string('panel-mode');
         const usage = this._result?.usage ?? null;
         const primary = primaryWindow(usage);
-        const hours = primary?.label === 'Session' ? SESSION_HOURS : WEEK_HOURS;
+        const hours = primary?.hours ?? WEEK_HOURS;
         const shown = p => (showRemaining ? Math.max(0, 100 - p) : p);
 
         // Panel: the limit picked by scrolling or in the preferences.
@@ -725,8 +734,7 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._messageButton.label = message.action ?? '';
             this._messageAction = message.onAction;
         } else {
-            const key = primary.label === 'Session' ? 'session' : 'weekly';
-            const samples = samplesFor(this._history, key, hours);
+            const samples = samplesFor(this._history, primary.key, hours);
             const rate = burnRate(samples);
             this._renderHero(primary, hours, rate, {showRemaining, colors, animate});
             this._renderHistory(primary, hours, samples, rate, colors);
@@ -857,7 +865,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._heroRing.marker = elapsedFraction(primary.resetsAt, hours) ?? -1;
         setSeverity(this._heroRing, colors ? primary.percent : 0);
 
-        this._heroEyebrow.text = primary.label === 'Session' ? 'CURRENT SESSION' : 'THIS WEEK';
+        this._heroEyebrow.text = {session: 'CURRENT SESSION', weekly: 'THIS WEEK', monthly: 'THIS MONTH'}[primary.key];
         const countdown = formatCountdown(primary.resetsAt);
         const resetIn = countdown === 'now' ? 'Resets now' : countdown ? `Resets in ${countdown}` : '';
         const resetAt = primary.resetsAt ? this._formatClock(primary.resetsAt) : '';
@@ -895,8 +903,8 @@ class HeadroomIndicator extends PanelMenu.Button {
     }
 
     _renderHistory(primary, hours, samples, rate, colors) {
-        const session = primary.label === 'Session';
-        this._historyTitle.text = session ? 'This session' : 'This week';
+        const session = primary.key === 'session';
+        this._historyTitle.text = {session: 'This session', weekly: 'This week', monthly: 'This month'}[primary.key];
         this._historyRate.text = formatRate(rate, session ? 'hour' : 'day');
 
         // A slow adaptive pace is not a gap in the readings.
@@ -933,7 +941,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         const seen = new Set();
 
         // Skip the all-models row when the hero already shows the week.
-        if (usage.weekly && primary.label !== 'Weekly') {
+        if (usage.weekly && primary.key !== 'weekly') {
             seen.add('all');
             this._limitRow('all', 'All models').update({
                 percent: usage.weekly.percent,
@@ -964,6 +972,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._weeklyReset.text = weeklyReset ? `Resets ${this._formatClock(weeklyReset)}` : '';
 
         const extra = usage.extra;
+        // On a monthly-only plan the spend is the limit itself, not extra.
+        this._extraTitle.text = primary.key === 'monthly' ? 'MONTHLY SPEND' : 'EXTRA USAGE';
         this._extraHead.visible = Boolean(extra);
         this._extraRow.actor.visible = Boolean(extra);
         if (extra) {

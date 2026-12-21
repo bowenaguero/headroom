@@ -1,5 +1,11 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Plans whose only limit is a monthly spend cap, such as a Claude Enterprise seat, now show that limit: in the top bar, in the menu with its reset date and pace, and in alerts.
+
 ## [0.3.0] - 2026-12-21
 
 ### Added

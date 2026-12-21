@@ -59,6 +59,17 @@ test('panelChoices skips missing windows', () => {
     eq(panelChoices({session: null, weekly: null, models: []}), []);
 });
 
+test('panelChoices offers the monthly limit only on a monthly-only plan', () => {
+    const now = new Date('2026-12-20T12:00:00Z');
+    const monthlyOnly = {session: null, weekly: null, models: [], extra: {used: 18, limit: 300, currency: 'USD'}};
+    const choices = panelChoices(monthlyOnly, {now});
+    eq(keys(choices), ['monthly']);
+    eq(choices[0].tag, 'Month');
+    eq(choices[0].hours, 31 * 24);
+    eq(keys(panelChoices({...USAGE, extra: {used: 18, limit: 300, currency: 'USD'}}, {now})),
+        ['session', 'weekly', 'model:opus', 'model:sonnet']);
+});
+
 test('resolvePanelChoice follows the setting', () => {
     const choices = panelChoices(USAGE);
     eq(resolvePanelChoice(choices, 'model:opus').key, 'model:opus');

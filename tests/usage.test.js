@@ -5,8 +5,8 @@ import System from 'system';
 
 import {
     crossedThresholds, elapsedFraction, forecast, formatAgo, formatCountdown, formatMoney,
-    formatPercent, parseCredentials, parseExtraUsage, parseResetTime,
-    parseUsage, parseUtilization, pickOrganization, primaryWindow, severity,
+    formatPercent, monthHours, monthlyWindow, nextMonthStart, parseCredentials, parseExtraUsage,
+    parseResetTime, parseSpend, parseUsage, parseUtilization, pickOrganization, primaryWindow, severity,
     shouldNotifyReset,
 } from '../headroom@bowenaguero.github.io/lib/usage.js';
 
@@ -243,6 +243,77 @@ test('formatAgo', () => {
     eq([0.5, 4, 59, 61, 60 * 30].map(m => formatAgo(ago(m), NOW)),
         ['just now', '4 min ago', '59 min ago', '1 h ago', '1 d ago']);
     eq(formatAgo(null, NOW), '');
+});
+
+// The shape of /api/oauth/usage for a Claude Enterprise seat with only a
+// monthly cap ($18.02 of $300.00), trimmed to the fields that matter.
+const ENTERPRISE = {
+    five_hour: null, seven_day: null, seven_day_opus: null, seven_day_sonnet: null,
+    extra_usage: {
+        is_enabled: true, monthly_limit: 30000, used_credits: 1802.0,
+        utilization: 6.006666666666667, currency: 'USD', decimal_places: 2,
+    },
+    limits: [],
+    spend: {
+        used: {amount_minor: 1802, currency: 'USD', exponent: 2},
+        limit: {amount_minor: 30000, currency: 'USD', exponent: 2},
+        percent: 6, enabled: true,
+    },
+};
+
+test('an Enterprise seat leads with its monthly limit', () => {
+    const u = parseUsage(ENTERPRISE);
+    eq(u.session, null);
+    eq(u.weekly, null);
+    eq(u.extra, {used: 18.02, limit: 300, currency: 'USD'});
+    const m = monthlyWindow(u, NOW);
+    eq(Math.round(m.percent * 1000) / 1000, 6.007);
+    eq(m.resetsAt.toISOString(), nextMonthStart(NOW).toISOString());
+    const p = primaryWindow(u, NOW);
+    eq([p.key, p.label], ['monthly', 'Monthly']);
+    eq(p.hours, monthHours(m.resetsAt));
+});
+
+test('the spend block alone is enough', () => {
+    const u = parseUsage({
+        five_hour: null, seven_day: null, extra_usage: null,
+        spend: {
+            used: {amount_minor: 4550, currency: 'EUR', exponent: 2},
+            limit: {amount_minor: 10000, currency: 'EUR', exponent: 2}, enabled: true,
+        },
+    });
+    eq(u.extra, {used: 45.5, limit: 100, currency: 'EUR'});
+    eq(primaryWindow(u, NOW).key, 'monthly');
+    eq(parseSpend({enabled: false, used: {amount_minor: 1}}), null);
+    eq(parseSpend(null), null);
+});
+
+test('extra usage on top of a plan is not the limit', () => {
+    const u = parseUsage({
+        five_hour: {utilization: 30, resets_at: '2030-01-01T00:00:00Z'},
+        extra_usage: {is_enabled: true, monthly_limit: 30000, used_credits: 1802},
+    });
+    eq(monthlyWindow(u, NOW), null);
+    eq(primaryWindow(u, NOW).key, 'session');
+});
+
+test('no cap means no monthly limit', () => {
+    const u = parseUsage({five_hour: null, seven_day: null, extra_usage: {is_enabled: true, used_credits: 500}});
+    eq(monthlyWindow(u, NOW), null);
+    eq(primaryWindow(u, NOW), null);
+});
+
+test('month boundaries are UTC', () => {
+    eq(nextMonthStart(new Date('2026-02-10T08:00:00Z')).toISOString(), '2026-03-01T00:00:00.000Z');
+    eq(nextMonthStart(new Date('2026-12-31T23:59:59Z')).toISOString(), '2027-01-01T00:00:00.000Z');
+    eq(monthHours(new Date('2026-03-01T00:00:00Z')), 28 * 24);
+});
+
+test('a monthly limit forecasts like any window', () => {
+    // 20 days into a 31-day month with 80% spent: runs out before the reset.
+    const now = new Date('2026-12-21T00:00:00Z');
+    const f = forecast({percent: 80, resetsAt: nextMonthStart(now)}, 31 * 24, now);
+    eq([f.state, f.basis], ['hot', 'average']);
 });
 
 print(`\n${passes} passed, ${failures} failed`);
