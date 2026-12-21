@@ -216,9 +216,31 @@ gnome-extensions prefs headroom@bowenaguero.github.io
 | Show what is left | Off | Show remaining headroom instead of usage |
 | Color by usage | On | Change the ring's color as usage rises |
 | Per-model limits | On | Show per-model weekly limits in the menu |
-| Refresh every | 300 seconds | Anywhere from 60 seconds to an hour |
+| Refresh every | 300 seconds | The normal pace between checks, from 60 seconds to an hour |
+| Adapt to activity | On | Speed up or slow down from that pace (see below) |
 | Usage alerts | On, at 75, 90 and 95% | Notify when the session or weekly limit crosses a threshold |
 | Reset alerts | On | Notify when a limit resets after passing your lowest threshold (needs usage alerts on) |
+
+<details>
+<summary><b>How adaptive refresh works</b></summary>
+
+<br>
+
+**Refresh every** sets the normal pace. With **Adapt to activity** on, Headroom moves away from it as things change:
+
+| When | Pace (with the default 5 minutes) |
+|---|---|
+| A limit is within 5 points of an alert threshold or of 100% | 4× as often (75 s) |
+| Usage moved since the last check | 2× as often (2.5 min) |
+| Nothing changed for 3 checks, then 6 | 2×, then 4× less often (10, then 20 min) |
+| No keyboard or mouse input for 10 minutes | 4× less often (20 min), back to normal when you return |
+| A window with usage in it resets before the next check | Right after the reset |
+
+It never checks more than once a minute or waits more than an hour. Usage that keeps moving while you're away, such as a coding agent running on its own, still counts as activity. Opening the menu refreshes a reading older than the normal pace.
+
+Failed checks back off whether or not it's on: network errors retry after a minute, doubling up to 15 minutes, and recheck as soon as the network comes back. When Claude rate limits Headroom, it waits as long as Claude asks, or backs off from 5 minutes. While the screen is locked GNOME turns extensions off, so nothing is checked; Headroom checks again when you unlock.
+
+</details>
 
 <details>
 <summary><b>Changing settings from the command line</b></summary>
@@ -296,7 +318,7 @@ They only appear when your plan has them. Also check that **Per-model limits** i
 
 <br>
 
-Headroom refreshes every 5 minutes by default. Press the refresh button at the top of the menu for an instant update, or lower **Refresh every** in the preferences (the minimum is 60 seconds). The bottom of the menu shows when it last updated, and says so if it's offline and showing the last reading.
+Headroom refreshes every 5 minutes by default, more often near a limit and less often when nothing is changing. Opening the menu refreshes anything older than that. Press the refresh button at the top of the menu for an instant update, or lower **Refresh every** in the preferences (the minimum is 60 seconds). The bottom of the menu shows when it last updated, and says so if it's offline and showing the last reading.
 
 </details>
 

@@ -13,6 +13,9 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {UsageClient} from './lib/api.js';
 import {burnRate, emptyHistory, formatRate, recordSample, samplesFor, sparklineSegments} from './lib/history.js';
+import {
+    errorInterval, initialState, nextInterval, observe, observeFailure, slowestInterval,
+} from './lib/polling.js';
 import {HistoryStore} from './lib/store.js';
 import {
     crossedThresholds, elapsedFraction, forecast, formatAgo, formatCountdown,
@@ -29,8 +32,9 @@ const SPARKLINE_HEIGHT = 44;
 // Readings further apart than this many refresh intervals are not joined by
 // a line in the history chart (the computer slept or was offline).
 const GAP_INTERVALS = 3;
-// Retry sooner than the normal interval after a failure, but not too often.
-const ERROR_RETRY_SECONDS = 60;
+// After the user comes back, wait this long before a catch-up check, so
+// waking the screen does not compete with everything else waking up.
+const RETURN_DELAY_SECONDS = 5;
 const USAGE_PAGE = 'https://claude.ai/settings/usage';
 
 const SEVERITY_CLASSES = ['ok', 'warn', 'high', 'critical'].map(s => `headroom-${s}`);
@@ -93,6 +97,11 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._client = new UsageClient(this._settings);
         this._cancellable = null;
         this._timeoutId = 0;
+        this._poll = initialState();
+        this._lastCheckAt = 0;
+        this._idleMonitor = global.backend.get_core_idle_monitor();
+        this._activeWatchId = 0;
+        this._networkMonitor = Gio.NetworkMonitor.get_default();
         this._lastPercents = new Map();
         this._result = null;
         this._error = null;
@@ -112,19 +121,30 @@ class HeadroomIndicator extends PanelMenu.Button {
             if (['auth-source', 'claude-config-dir', 'session-key-revision'].includes(key)) {
                 // Another account's readings would read as a reset or a spike.
                 this._lastPercents.clear();
+                this._poll = initialState();
                 this._history = emptyHistory();
                 this._historyStore.save(this._history);
                 this.refresh();
-            } else if (key === 'refresh-interval') {
-                this._schedule(this._settings.get_uint('refresh-interval'));
+            } else if (['refresh-interval', 'adaptive-refresh'].includes(key)) {
+                this._replan();
             } else {
                 this._render(false);
             }
         });
         this._clockFormatId = this._interface.connect('changed::clock-format', () => this._render(false));
+        // Coming back online after a failure: check now instead of waiting
+        // out the backoff.
+        this._networkId = this._networkMonitor.connect('network-changed', (_m, available) => {
+            if (available && this._error && !this._error.auth && this._mayCheckEarly())
+                this._scheduleIn(RETURN_DELAY_SECONDS);
+        });
 
         this._menuOpenId = this.menu.connect('open-state-changed', (_m, open) => {
             if (open) {
+                // The pace may have slowed while nothing changed; a reading
+                // older than the base interval is worth refreshing.
+                if (this._mayCheckEarly() && this._sinceLastCheck() >= this._baseInterval())
+                    this.refresh();
                 this._render(false);
                 this._playOpenAnimation();
             }
@@ -280,14 +300,70 @@ class HeadroomIndicator extends PanelMenu.Button {
 
     // --- Data ------------------------------------------------------------
 
-    _schedule(seconds) {
+    _baseInterval() {
+        return this._settings.get_uint('refresh-interval');
+    }
+
+    _sinceLastCheck() {
+        return this._lastCheckAt ? (GLib.get_monotonic_time() - this._lastCheckAt) / 1e6 : Infinity;
+    }
+
+    /** Whether checking before the planned time is fine (not while rate limited). */
+    _mayCheckEarly() {
+        return !this._busy && this._error?.status !== 429;
+    }
+
+    _scheduleIn(seconds) {
         if (this._timeoutId)
             GLib.source_remove(this._timeoutId);
-        this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Math.max(30, seconds), () => {
+        this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, Math.max(1, Math.round(seconds)), () => {
             this._timeoutId = 0;
             this.refresh();
             return GLib.SOURCE_REMOVE;
         });
+    }
+
+    /** Picks the wait before the next check from the last outcome. */
+    _plan() {
+        const base = this._baseInterval();
+        if (this._error) {
+            return {
+                seconds: errorInterval({
+                    base,
+                    failures: this._poll.failures,
+                    auth: Boolean(this._error.auth),
+                    rateLimited: this._error.status === 429,
+                    retryAfter: this._error.retryAfter ?? null,
+                }),
+                reason: 'error',
+            };
+        }
+        return nextInterval({
+            base,
+            adaptive: this._settings.get_boolean('adaptive-refresh'),
+            state: this._poll,
+            usage: this._result?.usage ?? null,
+            thresholds: this._settings.get_value('notify-thresholds').deepUnpack(),
+            idleSeconds: this._idleMonitor.get_idletime() / 1000,
+        });
+    }
+
+    /**
+     * Schedules the next check, counting the time since the last one, and
+     * watches for the user coming back if the pace slowed for them being away.
+     */
+    _replan() {
+        if (!this._settings || this._busy)
+            return;
+        const pace = this._plan();
+        this._scheduleIn(Math.max(RETURN_DELAY_SECONDS, pace.seconds - this._sinceLastCheck()));
+        if (pace.reason === 'away' && !this._activeWatchId) {
+            // User-active watches fire once and remove themselves.
+            this._activeWatchId = this._idleMonitor.add_user_active_watch(() => {
+                this._activeWatchId = 0;
+                this._replan();
+            });
+        }
     }
 
     async refresh() {
@@ -296,7 +372,6 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._cancellable = cancellable;
         this._setBusy(true);
 
-        let nextIn = this._settings.get_uint('refresh-interval');
         try {
             const result = await this._client.fetch(cancellable);
             await this._historyLoaded;
@@ -305,23 +380,22 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._result = result;
             this._error = null;
             this._updatedAt = new Date();
+            this._poll = observe(this._poll, result.usage);
             const resets = this._recordHistory(result.usage);
             this._maybeNotify(result.usage, resets);
         } catch (e) {
             if (cancellable.is_cancelled() || e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 return;
             this._error = e;
+            this._poll = observeFailure(this._poll);
             if (e?.name !== 'UsageError')
                 console.error(`Headroom: refresh failed: ${e}`);
-            // Credential problems need the user; network blips do not.
-            if (!e?.auth)
-                nextIn = Math.min(nextIn, ERROR_RETRY_SECONDS);
         } finally {
             if (this._cancellable === cancellable) {
                 this._cancellable = null;
+                this._lastCheckAt = GLib.get_monotonic_time();
                 this._setBusy(false);
-                if (this._settings)
-                    this._schedule(nextIn);
+                this._replan();
             }
         }
         this._render(true);
@@ -555,7 +629,10 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._historyTitle.text = session ? 'THIS SESSION' : 'THIS WEEK';
         this._historyRate.text = formatRate(rate, session ? 'hour' : 'day');
 
-        const gapMs = GAP_INTERVALS * this._settings.get_uint('refresh-interval') * 1000;
+        // A slow adaptive pace is not a gap in the readings.
+        const base = this._baseInterval();
+        const slowest = this._settings.get_boolean('adaptive-refresh') ? slowestInterval(base) : base;
+        const gapMs = Math.max(GAP_INTERVALS * base, 1.5 * slowest) * 1000;
         const now = new Date();
         const segments = sparklineSegments(samples, primary.resetsAt, hours, gapMs, now);
         const points = segments.reduce((n, seg) => n + seg.length, 0);
@@ -671,6 +748,14 @@ class HeadroomIndicator extends PanelMenu.Button {
         if (this._settingsChangedId) {
             this._settings.disconnect(this._settingsChangedId);
             this._settingsChangedId = 0;
+        }
+        if (this._networkId) {
+            this._networkMonitor.disconnect(this._networkId);
+            this._networkId = 0;
+        }
+        if (this._activeWatchId) {
+            this._idleMonitor.remove_watch(this._activeWatchId);
+            this._activeWatchId = 0;
         }
         if (this._clockFormatId) {
             this._interface.disconnect(this._clockFormatId);

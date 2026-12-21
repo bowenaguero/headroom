@@ -30,6 +30,12 @@
       <range min="60" max="3600"/>
       <default>300</default>
       <summary>Refresh interval in seconds</summary>
+      <description>The normal time between checks. With adaptive-refresh on, Headroom checks up to four times as often near a limit or while usage climbs (never more than once a minute), and up to four times less often when nothing changes or you are away (never less than once an hour).</description>
+    </key>
+    <key name="adaptive-refresh" type="b">
+      <default>true</default>
+      <summary>Adapt the refresh pace to activity</summary>
+      <description>Check more often near a limit or while usage is climbing, and less often when nothing changes or you are away. Failed checks back off either way.</description>
     </key>
     <key name="panel-mode" type="s">
       <choices>
