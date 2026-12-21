@@ -18,7 +18,7 @@ import {formatCost, formatTokens, rangeStart} from './lib/localUsage.js';
 import {HistoryStore} from './lib/store.js';
 import {
     crossedThresholds, elapsedFraction, forecast, formatAgo, formatCountdown,
-    formatMoney, primaryWindow, severity,
+    formatMoney, primaryWindow, severity, shouldNotifyReset,
 } from './lib/usage.js';
 import {IconButton, Meter, Ring, Sparkline} from './lib/widgets.js';
 
@@ -404,8 +404,8 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._result = result;
             this._error = null;
             this._updatedAt = new Date();
-            this._recordHistory(result.usage);
-            this._maybeNotify(result.usage);
+            const resets = this._recordHistory(result.usage);
+            this._maybeNotify(result.usage, resets);
         } catch (e) {
             if (cancellable.is_cancelled() || e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 return;
@@ -454,10 +454,11 @@ class HeadroomIndicator extends PanelMenu.Button {
         return resets;
     }
 
-    _maybeNotify(usage) {
+    _maybeNotify(usage, resets = new Map()) {
         if (!this._settings.get_boolean('notifications-enabled'))
             return;
         const thresholds = this._settings.get_value('notify-thresholds').deepUnpack();
+        this._maybeNotifyReset(usage, resets, thresholds);
         const windows = [
             ['session', 'session', usage.session],
             ['weekly', 'weekly limit', usage.weekly],
@@ -476,6 +477,27 @@ class HeadroomIndicator extends PanelMenu.Button {
                     `You've used ${top}% of your ${name}.${when ? ` It resets in ${when}.` : ''}`);
             }
             this._lastPercents.set(key, window.percent);
+        }
+    }
+
+    _maybeNotifyReset(usage, resets, thresholds) {
+        if (!this._settings.get_boolean('notify-reset'))
+            return;
+        // "High" means past the lowest alert threshold.
+        const valid = thresholds.filter(t => Number.isFinite(t) && t > 0);
+        const minPeak = valid.length ? Math.min(...valid) : 75;
+        const windows = [
+            ['session', SESSION_HOURS, usage.session,
+                'Your Claude session is fresh again', 'session'],
+            ['weekly', WEEK_HOURS, usage.weekly,
+                'Your weekly Claude limit has reset', 'weekly limit'],
+        ];
+        for (const [key, hours, window, title, name] of windows) {
+            const reset = resets.get(key);
+            if (!window || !shouldNotifyReset(reset, minPeak, hours))
+                continue;
+            Main.notify(title,
+                `You'd used ${Math.round(reset.peak)}% of your ${name}. You're back to ${Math.round(window.percent)}%.`);
         }
     }
 
