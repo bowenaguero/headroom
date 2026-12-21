@@ -20,6 +20,7 @@ test:
 	gjs -m tests/usage.test.js
 	gjs -m tests/history.test.js
 	gjs -m tests/api.test.js
+	gjs -m tests/panel.test.js
 
 lint:
 	@[ -d node_modules ] || npm ci --no-audit --no-fund
