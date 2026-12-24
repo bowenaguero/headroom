@@ -1,33 +1,51 @@
 /*
  * Headroom
  *
- * Colors are picked to read on both the dark and the light shell styles:
- * tracks and dividers are neutral grey at low opacity, text uses the theme's
- * own color, and accents are mid-tone.
+ * Follows Vercel's Geist design system (https://vercel.com/geist).
  *
- * Accent scale:  teal (plenty left) -> amber -> tangerine -> rose (almost out)
+ * Monochrome by default. Usage that is fine is drawn in the primary ink, and
+ * color appears only when it means something: amber from 75%, a deeper amber
+ * from 90%, red from 95%, and a small dot for the forecast. Every color comes
+ * with words or a number that say the same thing.
  *
- * Hierarchy in the menu, loudest first:
- *   1. the hero: usage ring, and when the window resets or runs out
- *   2. its history chart
- *   3. everything else (weekly and per-model limits, extra usage, Claude
- *      Code), in regular weight and smaller type
- * Color is spent on meaning. Teal is usage that is fine; amber, tangerine and
- * rose appear only when something runs high. Labels, captions and the chrome
- * stay grey.
+ * Geist tokens in use (St has no CSS variables, so they are written out):
  *
- * Type scale:  2.1em hero number, 1.3em headline, 1em body, 0.88em detail,
- *              0.8em caption, 0.72em section titles in capitals.
- * Spacing:     4px steps; sections sit 14px apart, split by a hairline.
+ *                      dark      light
+ *   background-100     #000000   #ffffff   menu
+ *   background-200     #000000   #fafafa   footer
+ *   gray-100           #1a1a1a   #f2f2f2   hover, selected
+ *   gray-200           #1f1f1f   #ebebeb   tracks, badge, pressed
+ *   gray-400           #2e2e2e   #eaeaea   borders
+ *   gray-700           #8f8f8f   #8f8f8f   secondary bars
+ *   gray-900           #a0a0a0   #4d4d4d   secondary text
+ *   gray-1000          #ededed   #171717   primary text, fills
+ *   blue-700           #006efe   #006bff   focus, on pace
+ *   green-700          #00ac3a   #28a948   plenty left
+ *   amber-100          #2a1700   #fff6de   note background
+ *   amber-400          #5b3000   #ffdc73   note border
+ *   amber-700          #ffae00   #ffae00   warning fill
+ *   amber-900          #ff9300   #aa4d00   high fill, warning text
+ *   red-700            #f13242   #fc0035   critical fill
+ *   red-900            #ff565f   #d8001b   critical text
+ *
+ * Dark rules come first; the light ones are together at the end.
+ *
+ * Type is Geist, in ems of the menu's 14px so it follows the text size chosen
+ * in GNOME: 28px number, 20px headline, 14px body, 13px label, 12px caption.
+ * Spacing is on a 4px grid. Radius is 6px on controls and 12px on the menu.
  */
 
 /* ---- Top bar ---------------------------------------------------------- */
+
+/* Keeps the shell's own font, to match the clock beside it. */
 
 .headroom-panel {
   spacing: 6px;
 }
 
 .headroom-panel-ring {
+  width: 15px;
+  height: 15px;
   -headroom-ring-width: 2.6px;
 }
 
@@ -44,148 +62,176 @@
   margin-right: -2px;
 }
 
-.headroom-panel-ring.headroom-warn { -headroom-fill-color: #f5c451; }
-.headroom-panel-ring.headroom-high { -headroom-fill-color: #ff9d5c; }
-.headroom-panel-ring.headroom-critical { -headroom-fill-color: #ff6b81; }
-.headroom-panel-label.headroom-warn { color: #f5c451; }
-.headroom-panel-label.headroom-high { color: #ff9d5c; }
-.headroom-panel-label.headroom-critical { color: #ff6b81; }
+.headroom-panel-ring.headroom-warn { -headroom-fill-color: #ffae00; }
+.headroom-panel-ring.headroom-high { -headroom-fill-color: #ff9300; }
+.headroom-panel-ring.headroom-critical { -headroom-fill-color: #ff565f; }
+.headroom-panel-label.headroom-warn { color: #ffae00; }
+.headroom-panel-label.headroom-high { color: #ff9300; }
+.headroom-panel-label.headroom-critical { color: #ff565f; }
+
+.headroom-light .headroom-panel-tag { color: rgba(0, 0, 0, 0.7); }
+.headroom-light .headroom-panel-ring.headroom-warn,
+.headroom-light .headroom-panel-ring.headroom-high { -headroom-fill-color: #aa4d00; }
+.headroom-light .headroom-panel-ring.headroom-critical { -headroom-fill-color: #d8001b; }
+.headroom-light .headroom-panel-label.headroom-warn,
+.headroom-light .headroom-panel-label.headroom-high { color: #aa4d00; }
+.headroom-light .headroom-panel-label.headroom-critical { color: #d8001b; }
 
 /* ---- Menu ------------------------------------------------------------- */
 
+/* Never set `color` here or on .headroom-panel: extension.js reads the theme's
+   to tell dark from light. */
+.popup-menu-content.headroom-menu {
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid #2e2e2e;
+  background-color: #000000;
+  box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.3);
+}
+
 .headroom-card {
-  min-width: 340px;
-  padding: 4px 14px 2px 14px;
-  spacing: 12px;
+  min-width: 360px;
+  /* Unquoted, because St rejects a list with more than one quoted name. */
+  font-family: Geist, Adwaita Sans, Cantarell, sans-serif;
+  font-size: 0.95em;
+  color: #ededed;
 }
 
 .headroom-header {
   spacing: 8px;
-  padding: 0 0 0 4px;
+  padding: 12px 12px 4px 16px;
 }
 
 .headroom-wordmark {
-  font-weight: 700;
-  letter-spacing: 0.2px;
+  font-weight: 600;
+  letter-spacing: -0.28px;
 }
 
-/* The plan is context, not news: neutral, small. */
 .headroom-pill {
-  font-size: 0.72em;
-  font-weight: 700;
-  letter-spacing: 0.4px;
-  padding: 1px 7px;
+  font-size: 0.86em;
+  font-weight: 500;
+  padding: 1px 8px;
   border-radius: 99px;
-  color: rgba(127, 127, 127, 1);
-  background-color: rgba(127, 127, 127, 0.16);
+  color: #ededed;
+  background-color: #1f1f1f;
 }
 
 .headroom-icon-button {
-  padding: 7px;
-  border-radius: 99px;
+  padding: 8px;
+  border-radius: 6px;
+  color: #a0a0a0;
   transition-duration: 150ms;
 }
 
 .headroom-icon-button:hover {
-  background-color: rgba(127, 127, 127, 0.18);
+  color: #ededed;
+  background-color: #1a1a1a;
 }
 
-.headroom-icon-button:active,
-.headroom-icon-button:focus {
-  background-color: rgba(127, 127, 127, 0.28);
+.headroom-icon-button:active {
+  color: #ededed;
+  background-color: #1f1f1f;
 }
 
 .headroom-icon-button-icon {
   icon-size: 16px;
 }
 
+.headroom-icon-button:focus,
+.headroom-message-button:focus,
+.headroom-segment:focus,
+.headroom-link:focus {
+  box-shadow: 0 0 0 2px #006efe;
+}
+
 /* Offline or signed out with a reading still on screen */
 
 .headroom-notice {
   spacing: 8px;
-  padding: 6px 10px;
-  border-radius: 10px;
-  color: #e8a317;
-  background-color: rgba(232, 163, 23, 0.14);
+  margin: 8px 16px 0 16px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #5b3000;
+  color: #ff9300;
+  background-color: #2a1700;
 }
 
 .headroom-notice-icon {
-  icon-size: 14px;
+  icon-size: 16px;
 }
 
 .headroom-notice-text {
-  font-size: 0.85em;
-  font-weight: 700;
+  font-size: 0.93em;
 }
 
 /* Hero */
 
 .headroom-primary {
-  spacing: 12px;
+  spacing: 16px;
+  padding: 12px 16px 16px 16px;
 }
 
 .headroom-hero {
   spacing: 20px;
-  padding: 4px 4px 0 4px;
 }
 
 .headroom-hero-ring {
-  -headroom-ring-width: 10px;
-  -headroom-track-color: rgba(127, 127, 127, 0.2);
-  -headroom-marker-color: rgba(200, 200, 200, 0.9);
-  -headroom-fill-color: #26a69a;
+  width: 104px;
+  height: 104px;
+  -headroom-ring-width: 8px;
+  -headroom-track-color: #1f1f1f;
+  -headroom-marker-color: #ededed;
+  -headroom-gap-color: #000000;
+  -headroom-fill-color: #ededed;
 }
 
-.headroom-hero-ring.headroom-warn { -headroom-fill-color: #e8a317; }
-.headroom-hero-ring.headroom-high { -headroom-fill-color: #f0773a; }
-.headroom-hero-ring.headroom-critical { -headroom-fill-color: #e5455f; }
+.headroom-hero-ring.headroom-warn { -headroom-fill-color: #ffae00; }
+.headroom-hero-ring.headroom-high { -headroom-fill-color: #ff9300; }
+.headroom-hero-ring.headroom-critical { -headroom-fill-color: #f13242; }
 
 .headroom-hero-value {
-  font-size: 2.1em;
-  font-weight: 800;
+  font-size: 2em;
+  font-weight: 600;
+  letter-spacing: -1.1px;
   font-feature-settings: "tnum";
 }
 
 .headroom-hero-unit {
-  font-size: 0.8em;
-  font-weight: 600;
-  color: rgba(127, 127, 127, 1);
+  font-size: 0.86em;
+  color: #a0a0a0;
 }
 
 .headroom-hero-info {
   spacing: 2px;
 }
 
-.headroom-eyebrow {
-  font-size: 0.72em;
-  font-weight: 800;
-  letter-spacing: 1px;
-  color: rgba(127, 127, 127, 1);
-  margin-bottom: 2px;
+.headroom-hero-name {
+  font-size: 0.93em;
+  color: #a0a0a0;
 }
 
 .headroom-hero-headline {
-  font-size: 1.3em;
-  font-weight: 800;
+  font-size: 1.43em;
+  font-weight: 600;
+  letter-spacing: -0.4px;
 }
 
-.headroom-hero-headline.headroom-warn { color: #e8a317; }
-.headroom-hero-headline.headroom-high { color: #f0773a; }
-.headroom-hero-headline.headroom-critical { color: #e5455f; }
+.headroom-hero-headline.headroom-warn,
+.headroom-hero-headline.headroom-high { color: #ff9300; }
+.headroom-hero-headline.headroom-critical { color: #ff565f; }
 
 .headroom-hero-detail {
-  font-size: 0.88em;
-  color: rgba(127, 127, 127, 1);
+  font-size: 0.93em;
+  color: #a0a0a0;
 }
 
 .headroom-pace {
-  spacing: 7px;
+  spacing: 8px;
   margin-top: 8px;
 }
 
 .headroom-pace-text {
-  font-size: 0.88em;
-  font-weight: 600;
+  font-size: 0.93em;
 }
 
 .headroom-pace-dot {
@@ -194,121 +240,118 @@
   border-radius: 99px;
 }
 
-.headroom-pace-cool { background-color: #26a69a; }
-.headroom-pace-steady { background-color: #3c8ce7; }
+.headroom-pace-cool { background-color: #00ac3a; }
+.headroom-pace-steady { background-color: #006efe; }
 
 /* History: part of the hero, so no section title, just a caption. */
 
 .headroom-history {
   spacing: 4px;
-  padding: 0 4px;
 }
 
 .headroom-sparkline {
-  -headroom-line-width: 2px;
-  -headroom-fill-color: #26a69a;
-  -headroom-track-color: rgba(127, 127, 127, 0.24);
-  -headroom-marker-color: rgba(127, 127, 127, 0.55);
+  height: 44px;
+  -headroom-line-width: 1.5px;
+  -headroom-fill-color: #ededed;
+  -headroom-track-color: #2e2e2e;
+  -headroom-marker-color: #454545;
 }
 
-.headroom-sparkline.headroom-warn { -headroom-fill-color: #e8a317; }
-.headroom-sparkline.headroom-high { -headroom-fill-color: #f0773a; }
-.headroom-sparkline.headroom-critical { -headroom-fill-color: #e5455f; }
+.headroom-sparkline.headroom-warn { -headroom-fill-color: #ffae00; }
+.headroom-sparkline.headroom-high { -headroom-fill-color: #ff9300; }
+.headroom-sparkline.headroom-critical { -headroom-fill-color: #f13242; }
 
 .headroom-caption {
-  font-size: 0.8em;
-  color: rgba(127, 127, 127, 1);
+  font-size: 0.86em;
+  color: #a0a0a0;
 }
 
 .headroom-empty {
-  font-size: 0.85em;
-  color: rgba(127, 127, 127, 1);
-  padding: 2px 0;
+  font-size: 0.93em;
+  color: #a0a0a0;
 }
 
 /* Message state: signed out, offline, first load */
 
 .headroom-message {
   spacing: 4px;
-  padding: 16px 8px 10px 8px;
+  padding: 24px 16px 32px 16px;
 }
 
 .headroom-message-badge {
-  width: 64px;
-  height: 64px;
-  border-radius: 99px;
-  margin-bottom: 10px;
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  border: 1px solid #2e2e2e;
+  margin-bottom: 12px;
+  color: #a0a0a0;
 }
 
 .headroom-message-icon {
-  icon-size: 30px;
+  icon-size: 20px;
 }
 
-.headroom-tone-accent { color: #26a69a; background-color: rgba(38, 166, 154, 0.16); }
-.headroom-tone-warn { color: #e8a317; background-color: rgba(232, 163, 23, 0.16); }
-.headroom-tone-neutral { color: rgba(127, 127, 127, 1); background-color: rgba(127, 127, 127, 0.16); }
+.headroom-tone-warn { color: #ff9300; }
 
 .headroom-message-title {
-  font-weight: 800;
-  font-size: 1.15em;
+  font-weight: 600;
+  font-size: 1.14em;
+  letter-spacing: -0.32px;
 }
 
 .headroom-message-body {
-  font-size: 0.9em;
   text-align: center;
-  width: 290px;
+  width: 296px;
+  color: #a0a0a0;
 }
 
 .headroom-message-detail {
-  font-size: 0.8em;
+  font-size: 0.86em;
   text-align: center;
-  color: rgba(127, 127, 127, 1);
-  width: 290px;
-  margin-top: 2px;
+  color: #a0a0a0;
+  width: 296px;
 }
 
 .headroom-message-button {
-  margin-top: 12px;
-  padding: 7px 18px;
-  border-radius: 99px;
-  font-weight: 700;
-  color: #ffffff;
-  background-color: #26a69a;
+  margin-top: 16px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-weight: 500;
+  color: #000000;
+  background-color: #ededed;
+  transition-duration: 150ms;
 }
 
-.headroom-message-button:hover,
-.headroom-message-button:focus {
-  background-color: #2bbbad;
+.headroom-message-button:hover {
+  background-color: #cccccc;
 }
 
-/* Secondary sections: weekly limits, extra usage, Claude Code */
+/* Secondary sections: weekly limits, extra usage, Claude Code. The lines
+   between them run edge to edge. */
 
 .headroom-details,
 .headroom-local {
   spacing: 8px;
-  padding: 14px 4px 0 4px;
-  border-top: 1px solid rgba(127, 127, 127, 0.16);
-}
-
-.headroom-section-head {
-  margin-top: 2px;
-  margin-bottom: 2px;
+  padding: 16px;
+  border-top: 1px solid #2e2e2e;
 }
 
 .headroom-section-title {
-  font-size: 0.72em;
-  font-weight: 800;
-  letter-spacing: 1px;
-  color: rgba(127, 127, 127, 1);
+  font-size: 0.93em;
+  font-weight: 500;
 }
 
 .headroom-section-meta {
-  font-size: 0.8em;
-  color: rgba(127, 127, 127, 1);
+  font-size: 0.86em;
+  color: #a0a0a0;
 }
 
 .headroom-limits {
   spacing: 8px;
+}
+
+.headroom-extra-head {
+  margin-top: 8px;
 }
 
 .headroom-limit-row {
@@ -316,77 +359,70 @@
 }
 
 .headroom-limit-name {
-  min-width: 82px;
-  font-size: 0.92em;
+  min-width: 84px;
+  font-size: 0.93em;
+  color: #a0a0a0;
 }
 
 .headroom-limit-value {
-  font-size: 0.92em;
-  font-weight: 600;
+  font-size: 0.93em;
   font-feature-settings: "tnum";
   text-align: right;
 }
 
-.headroom-limit-value.headroom-warn { color: #e8a317; }
-.headroom-limit-value.headroom-high { color: #f0773a; }
-.headroom-limit-value.headroom-critical { color: #e5455f; }
+.headroom-limit-value.headroom-warn,
+.headroom-limit-value.headroom-high { color: #ff9300; }
+.headroom-limit-value.headroom-critical { color: #ff565f; }
 
 .headroom-meter {
-  border-radius: 99px;
-  background-color: rgba(127, 127, 127, 0.2);
+  border-radius: 3px;
+  background-color: #1f1f1f;
 }
 
 .headroom-meter-fill {
-  border-radius: 99px;
-  background-color: #26a69a;
+  border-radius: 3px;
+  background-color: #ededed;
 }
 
-.headroom-meter-fill.headroom-warn { background-color: #e8a317; }
-.headroom-meter-fill.headroom-high { background-color: #f0773a; }
-.headroom-meter-fill.headroom-critical { background-color: #e5455f; }
+.headroom-meter-fill.headroom-warn { background-color: #ffae00; }
+.headroom-meter-fill.headroom-high { background-color: #ff9300; }
+.headroom-meter-fill.headroom-critical { background-color: #f13242; }
 
-.headroom-meter-tick {
-  border-radius: 1px;
-  background-color: rgba(127, 127, 127, 0.7);
-}
+.headroom-meter-gap { background-color: #000000; }
+.headroom-meter-tick { background-color: #ededed; }
 
 /* Claude Code usage from local logs */
 
 .headroom-segmented {
-  spacing: 2px;
   padding: 2px;
-  border-radius: 99px;
-  background-color: rgba(127, 127, 127, 0.14);
+  border-radius: 6px;
+  border: 1px solid #2e2e2e;
 }
 
 .headroom-segment {
-  font-size: 0.75em;
-  font-weight: 700;
-  padding: 2px 9px;
-  border-radius: 99px;
+  font-size: 0.86em;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 4px;
+  color: #a0a0a0;
   transition-duration: 150ms;
 }
 
-.headroom-segment-idle {
-  color: rgba(127, 127, 127, 1);
-}
+.headroom-segment:hover { color: #ededed; }
 
-.headroom-segment:hover,
-.headroom-segment:focus {
-  background-color: rgba(127, 127, 127, 0.18);
-}
-
-.headroom-segment-active,
-.headroom-segment-active:hover {
-  background-color: rgba(127, 127, 127, 0.3);
+.headroom-segment-active {
+  color: #ededed;
+  background-color: #1f1f1f;
 }
 
 .headroom-local-summary {
-  spacing: 6px;
+  spacing: 8px;
 }
 
 .headroom-local-cost {
-  font-weight: 700;
+  font-size: 1.14em;
+  font-weight: 600;
+  letter-spacing: -0.32px;
   font-feature-settings: "tnum";
 }
 
@@ -394,46 +430,139 @@
   width: 96px;
 }
 
-.headroom-local-fill {
-  background-color: rgba(60, 140, 231, 0.85);
-}
+.headroom-local-fill { background-color: #8f8f8f; }
 
 .headroom-local-models {
-  font-size: 0.8em;
-  color: rgba(127, 127, 127, 1);
+  font-size: 0.86em;
+  color: #a0a0a0;
 }
 
 /* Footer */
 
 .headroom-footer {
-  spacing: 7px;
-  padding: 10px 4px 2px 4px;
-  border-top: 1px solid rgba(127, 127, 127, 0.16);
+  spacing: 8px;
+  padding: 8px 8px 8px 16px;
+  border-top: 1px solid #2e2e2e;
+  border-radius: 0 0 11px 11px;
 }
 
 .headroom-footer-text {
-  font-size: 0.8em;
-  color: rgba(127, 127, 127, 1);
+  font-size: 0.86em;
+  color: #a0a0a0;
 }
 
+/* Only there when the last check failed. */
 .headroom-status-dot {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
   border-radius: 99px;
+  background-color: #ffae00;
 }
-
-.headroom-status-live { background-color: #26a69a; }
-.headroom-status-error { background-color: #e8a317; }
 
 .headroom-link {
-  font-size: 0.82em;
-  font-weight: 700;
-  color: #26a69a;
-  padding: 3px 8px;
-  border-radius: 99px;
+  font-size: 0.86em;
+  font-weight: 500;
+  padding: 4px 8px;
+  border-radius: 6px;
+  color: #ededed;
+  transition-duration: 150ms;
 }
 
-.headroom-link:hover,
-.headroom-link:focus {
-  background-color: rgba(38, 166, 154, 0.14);
+.headroom-link:hover { background-color: #1a1a1a; }
+
+/* ---- Light ------------------------------------------------------------ */
+
+.popup-menu-content.headroom-menu.headroom-light {
+  border-color: #eaeaea;
+  background-color: #ffffff;
+  box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.1);
 }
+
+.headroom-light .headroom-card { color: #171717; }
+
+.headroom-light .headroom-hero-unit,
+.headroom-light .headroom-hero-name,
+.headroom-light .headroom-hero-detail,
+.headroom-light .headroom-caption,
+.headroom-light .headroom-empty,
+.headroom-light .headroom-message-badge,
+.headroom-light .headroom-message-body,
+.headroom-light .headroom-message-detail,
+.headroom-light .headroom-section-meta,
+.headroom-light .headroom-limit-name,
+.headroom-light .headroom-local-models,
+.headroom-light .headroom-footer-text,
+.headroom-light .headroom-icon-button,
+.headroom-light .headroom-segment { color: #4d4d4d; }
+
+.headroom-light .headroom-pill { color: #171717; background-color: #ebebeb; }
+
+.headroom-light .headroom-icon-button:hover { color: #171717; background-color: #f2f2f2; }
+.headroom-light .headroom-icon-button:active { color: #171717; background-color: #ebebeb; }
+
+.headroom-light .headroom-icon-button:focus,
+.headroom-light .headroom-message-button:focus,
+.headroom-light .headroom-segment:focus,
+.headroom-light .headroom-link:focus { box-shadow: 0 0 0 2px #006bff; }
+
+.headroom-light .headroom-notice {
+  border-color: #ffdc73;
+  color: #aa4d00;
+  background-color: #fff6de;
+}
+
+.headroom-light .headroom-hero-ring {
+  -headroom-track-color: #ebebeb;
+  -headroom-marker-color: #171717;
+  -headroom-gap-color: #ffffff;
+  -headroom-fill-color: #171717;
+}
+
+.headroom-light .headroom-sparkline {
+  -headroom-fill-color: #171717;
+  -headroom-track-color: #eaeaea;
+  -headroom-marker-color: #c9c9c9;
+}
+
+.headroom-light .headroom-hero-ring.headroom-warn,
+.headroom-light .headroom-sparkline.headroom-warn { -headroom-fill-color: #ffae00; }
+.headroom-light .headroom-hero-ring.headroom-high,
+.headroom-light .headroom-sparkline.headroom-high { -headroom-fill-color: #aa4d00; }
+.headroom-light .headroom-hero-ring.headroom-critical,
+.headroom-light .headroom-sparkline.headroom-critical { -headroom-fill-color: #fc0035; }
+
+.headroom-light .headroom-hero-headline.headroom-warn,
+.headroom-light .headroom-hero-headline.headroom-high,
+.headroom-light .headroom-limit-value.headroom-warn,
+.headroom-light .headroom-limit-value.headroom-high,
+.headroom-light .headroom-message-badge.headroom-tone-warn { color: #aa4d00; }
+.headroom-light .headroom-hero-headline.headroom-critical,
+.headroom-light .headroom-limit-value.headroom-critical { color: #d8001b; }
+
+.headroom-light .headroom-pace-cool { background-color: #28a948; }
+.headroom-light .headroom-pace-steady { background-color: #006bff; }
+
+.headroom-light .headroom-message-badge,
+.headroom-light .headroom-details,
+.headroom-light .headroom-local,
+.headroom-light .headroom-segmented,
+.headroom-light .headroom-footer { border-color: #eaeaea; }
+
+.headroom-light .headroom-message-button { color: #ffffff; background-color: #171717; }
+.headroom-light .headroom-message-button:hover { background-color: #383838; }
+
+.headroom-light .headroom-meter { background-color: #ebebeb; }
+.headroom-light .headroom-meter-fill { background-color: #171717; }
+.headroom-light .headroom-meter-fill.headroom-warn { background-color: #ffae00; }
+.headroom-light .headroom-meter-fill.headroom-high { background-color: #aa4d00; }
+.headroom-light .headroom-meter-fill.headroom-critical { background-color: #fc0035; }
+.headroom-light .headroom-meter-fill.headroom-local-fill { background-color: #8f8f8f; }
+.headroom-light .headroom-meter-gap { background-color: #ffffff; }
+.headroom-light .headroom-meter-tick { background-color: #171717; }
+
+.headroom-light .headroom-segment:hover { color: #171717; }
+.headroom-light .headroom-segment-active { color: #171717; background-color: #ebebeb; }
+
+.headroom-light .headroom-footer { background-color: #fafafa; }
+.headroom-light .headroom-link { color: #171717; }
+.headroom-light .headroom-link:hover { background-color: #ebebeb; }

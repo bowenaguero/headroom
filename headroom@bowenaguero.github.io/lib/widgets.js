@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //
 // Small custom widgets for the indicator and its menu: a ring gauge drawn
-// with Cairo, a slim meter, a usage sparkline, and a round icon button.
+// with Cairo, a slim meter, a usage sparkline, and an icon button.
 // Colors come from the stylesheet so they follow the shell theme.
 
 import Clutter from 'gi://Clutter';
@@ -11,6 +11,10 @@ import St from 'gi://St';
 export const EASE_MS = 520;
 const EASE_MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 
+// The elapsed-time tick, and the gap on each side of it.
+const TICK_WIDTH = 2;
+const TICK_GAP = 2;
+
 function lookupColor(node, name) {
     const [found, color] = node.lookup_color(name, false);
     return found ? color : null;
@@ -19,6 +23,11 @@ function lookupColor(node, name) {
 function lookupLength(node, name, fallback) {
     const [found, length] = node.lookup_length(name, false);
     return found ? length : fallback;
+}
+
+/** Physical pixels per logical pixel, for sizes set from code. */
+function scaleFactor() {
+    return St.ThemeContext.get_for_stage(global.stage).scale_factor;
 }
 
 function setSource(cr, color, alphaScale = 1) {
@@ -35,6 +44,7 @@ function setSource(cr, color, alphaScale = 1) {
  *   -headroom-fill-color   fill; defaults to the foreground color
  *   -headroom-track-color  track; defaults to the foreground at 22%
  *   -headroom-marker-color elapsed-time tick
+ *   -headroom-gap-color    gap on both sides of the tick; the menu background
  */
 export const Ring = GObject.registerClass({
     GTypeName: 'HeadroomRing',
@@ -122,19 +132,26 @@ export const Ring = GObject.registerClass({
             cr.stroke();
         }
 
-        // Elapsed-time tick, sitting just outside the stroke.
-        if (this.marker >= 0) {
-            const marker = lookupColor(node, '-headroom-marker-color');
-            if (marker) {
-                const a = start + this.marker * 2 * Math.PI;
-                const inner = radius - width / 2 - 1;
-                const outer = radius + width / 2 + 1;
-                cr.setLineWidth(Math.max(1.5, width / 4));
-                setSource(cr, marker);
+        // Elapsed-time tick, just past the stroke on both sides. A gap in the
+        // background color keeps it readable over the fill and the track.
+        const marker = lookupColor(node, '-headroom-marker-color');
+        if (this.marker >= 0 && marker) {
+            const a = start + this.marker * 2 * Math.PI;
+            const scale = scaleFactor();
+            const line = (color, lineWidth) => {
+                const inner = radius - width / 2 - scale;
+                const outer = radius + width / 2 + scale;
+                setSource(cr, color);
+                cr.setLineWidth(lineWidth * scale);
                 cr.moveTo(cx + inner * Math.cos(a), cy + inner * Math.sin(a));
                 cr.lineTo(cx + outer * Math.cos(a), cy + outer * Math.sin(a));
                 cr.stroke();
-            }
+            };
+            cr.setLineCap(0); // CAIRO_LINE_CAP_BUTT
+            const gap = lookupColor(node, '-headroom-gap-color');
+            if (gap)
+                line(gap, TICK_WIDTH + 2 * TICK_GAP);
+            line(marker, TICK_WIDTH);
         }
 
         cr.$dispose();
@@ -151,17 +168,35 @@ export const Meter = GObject.registerClass({
         super._init({
             style_class: 'headroom-meter',
             layout_manager: new Clutter.FixedLayout(),
-            width,
-            height,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        this._w = width;
-        this._h = height;
-        this._fill = new St.Widget({style_class: 'headroom-meter-fill', width: 0, height});
-        this._tick = new St.Widget({style_class: 'headroom-meter-tick', width: 2, height: height + 4, y: -2});
+        this._baseWidth = width;
+        this._baseHeight = height;
+        this._fraction = 0;
+        this._elapsed = null;
+        this._fill = new St.Widget({style_class: 'headroom-meter-fill'});
+        // A gap in the background color, with the tick in the middle of it.
+        this._gap = new St.Widget({style_class: 'headroom-meter-gap', layout_manager: new Clutter.FixedLayout()});
+        this._tick = new St.Widget({style_class: 'headroom-meter-tick'});
+        this._gap.add_child(this._tick);
         this.add_child(this._fill);
-        this.add_child(this._tick);
-        this._tick.hide();
+        this.add_child(this._gap);
+        St.ThemeContext.get_for_stage(global.stage)
+            .connectObject('notify::scale-factor', () => this._resize(), this);
+        this._resize();
+    }
+
+    /** Sizes everything for the display's scale; the stylesheet does this on its own. */
+    _resize() {
+        const scale = scaleFactor();
+        this._w = this._baseWidth * scale;
+        this._h = this._baseHeight * scale;
+        this.set_size(this._w, this._h);
+        this._fill.height = this._h;
+        this._gap.set_size((TICK_WIDTH + 2 * TICK_GAP) * scale, this._h);
+        this._tick.set_position(TICK_GAP * scale, -2 * scale);
+        this._tick.set_size(TICK_WIDTH * scale, this._h + 4 * scale);
+        this.set(this._fraction, this._elapsed, false);
     }
 
     /**
@@ -171,6 +206,8 @@ export const Meter = GObject.registerClass({
      */
     set(fraction, elapsed, animate = true) {
         const f = Math.min(1, Math.max(0, fraction));
+        this._fraction = f;
+        this._elapsed = elapsed ?? null;
         // Keep a sliver visible so 1% still reads as "something".
         const width = f > 0 ? Math.max(this._h, Math.round(this._w * f)) : 0;
         this._fill.remove_all_transitions();
@@ -179,11 +216,11 @@ export const Meter = GObject.registerClass({
         else
             this._fill.width = width;
 
-        if (elapsed === null || elapsed === undefined) {
-            this._tick.hide();
-        } else {
-            this._tick.show();
-            this._tick.x = Math.min(this._w - 2, Math.max(0, Math.round(this._w * elapsed) - 1));
+        this._gap.visible = this._elapsed !== null;
+        if (this._elapsed !== null) {
+            const half = TICK_WIDTH / 2 * scaleFactor();
+            const center = Math.min(this._w - half, Math.max(half, Math.round(this._w * this._elapsed)));
+            this._gap.x = center - this._gap.width / 2;
         }
     }
 
@@ -252,7 +289,9 @@ export const Sparkline = GObject.registerClass({
         const Y = y => h - pad - y * (h - 2 * pad);
 
         // Baseline and the limit.
-        cr.setLineWidth(1);
+        const scale = scaleFactor();
+        const dash = [4 * scale, 4 * scale];
+        cr.setLineWidth(scale);
         if (track)
             setSource(cr, track);
         else
@@ -260,7 +299,7 @@ export const Sparkline = GObject.registerClass({
         cr.moveTo(X(0), Math.round(Y(0)) + 0.5);
         cr.lineTo(X(1), Math.round(Y(0)) + 0.5);
         cr.stroke();
-        cr.setDash([2, 3], 0);
+        cr.setDash(dash, 0);
         cr.moveTo(X(0), Math.round(Y(1)) + 0.5);
         cr.lineTo(X(1), Math.round(Y(1)) + 0.5);
         cr.stroke();
@@ -291,7 +330,7 @@ export const Sparkline = GObject.registerClass({
                 cr.lineTo(X(x), Y(y));
             cr.lineTo(X(seg[seg.length - 1][0]), Y(0));
             cr.closePath();
-            setSource(cr, color, 0.18);
+            setSource(cr, color, 0.1);
             cr.fill();
 
             // The line itself; a lone reading is drawn as a dot.
@@ -313,7 +352,7 @@ export const Sparkline = GObject.registerClass({
         if (last && this._projection) {
             setSource(cr, color, 0.7);
             cr.setLineWidth(Math.max(1, lineWidth * 0.75));
-            cr.setDash([3, 3], 0);
+            cr.setDash(dash, 0);
             cr.moveTo(X(last[0]), Y(last[1]));
             cr.lineTo(X(this._projection[0]), Y(this._projection[1]));
             cr.stroke();
@@ -325,7 +364,7 @@ export const Sparkline = GObject.registerClass({
 });
 
 /**
- * A round, flat icon button for the menu header.
+ * A flat icon button for the menu header.
  */
 export const IconButton = GObject.registerClass({
     GTypeName: 'HeadroomIconButton',
