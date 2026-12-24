@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.4.0](https://github.com/bowenaguero/headroom/compare/v0.3.0...v0.4.0) (2026-12-24)
+
+
+### Added
+
+* lead with money left on plans that only have a monthly spend limit ([#19](https://github.com/bowenaguero/headroom/issues/19)) ([7a96f0b](https://github.com/bowenaguero/headroom/commit/7a96f0ba4df0445904cb19bf1f296839d4102470))
+* restyle the menu and preferences with the Geist design system ([#20](https://github.com/bowenaguero/headroom/issues/20)) ([6bfcc61](https://github.com/bowenaguero/headroom/commit/6bfcc612a6fb0e50e6f30e704f85a0ad6cabd9c3))
+* show the running version, and update from the preferences ([#22](https://github.com/bowenaguero/headroom/issues/22)) ([27e7ec4](https://github.com/bowenaguero/headroom/commit/27e7ec441c37195fe1a7e839f854a63b9c8cefbb))
+
 ## [Unreleased]
 
 ### Added
