@@ -4,8 +4,8 @@
 import System from 'system';
 
 import {
-    crossedThresholds, elapsedFraction, forecast, formatAgo, formatCountdown, formatMoney,
-    formatPercent, monthHours, monthlyWindow, nextMonthStart, parseCredentials, parseExtraUsage,
+    crossedThresholds, dailyBudget, elapsedFraction, forecast, formatAgo, formatCountdown, formatMoney,
+    formatMoneyCompact, formatPercent, formatSpendRate, monthHours, monthlyWindow, nextMonthStart, parseCredentials, parseExtraUsage,
     parseResetTime, parseSpend, parseUsage, parseUtilization, pickOrganization, primaryWindow, severity,
     shouldNotifyReset,
 } from '../headroom@bowenaguero.github.io/lib/usage.js';
@@ -314,6 +314,21 @@ test('a monthly limit forecasts like any window', () => {
     const now = new Date('2026-12-21T00:00:00Z');
     const f = forecast({percent: 80, resetsAt: nextMonthStart(now)}, 31 * 24, now);
     eq([f.state, f.basis], ['hot', 'average']);
+});
+
+test('monthly money helpers', () => {
+    eq([formatMoneyCompact(300), formatMoneyCompact(18.02), formatMoneyCompact(45, 'EUR'), formatMoneyCompact(300, 'CAD')],
+        ['$300', '$18.02', '€45', '300 CAD']);
+    const now = new Date('2026-12-20T12:00:00Z');
+    const reset = new Date('2027-01-01T00:00:00Z');
+    const extra = {used: 18.02, limit: 300, currency: 'USD'};
+    // 281.98 left over 11.5 days; the last day counts as a whole day.
+    eq(dailyBudget(extra, reset, now).toFixed(3), (281.98 / 11.5).toFixed(3));
+    eq(dailyBudget(extra, reset, new Date(reset.getTime() - 3600e3)).toFixed(2), '281.98');
+    eq(dailyBudget({used: 300, limit: 300}, reset, now), null);
+    eq(dailyBudget({used: 5, limit: null}, reset, now), null);
+    eq(formatSpendRate(4.2 / 300 * 100 / 24, 300), '+$4.20 a day lately');
+    eq([formatSpendRate(0, 300), formatSpendRate(null, 300)], ['Idle lately', '']);
 });
 
 print(`\n${passes} passed, ${failures} failed`);

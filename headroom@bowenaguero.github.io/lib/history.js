@@ -223,6 +223,21 @@ export function burnRate(samples, now = new Date(), {spanMinutes = 30, minSpanMi
 }
 
 /**
+ * The recent burn rate of a window. A month is measured over the last day
+ * instead of the last half hour, so one busy hour does not read as running out.
+ *
+ * @param {Array<{t: number, p: number}>} samples samples, oldest first
+ * @param {string} key window key, such as 'session' or 'monthly'
+ * @param {Date} [now] current time, for tests
+ * @returns {number|null} percentage points per hour, never negative
+ */
+export function windowRate(samples, key, now = new Date()) {
+    return key === 'monthly'
+        ? burnRate(samples, now, {spanMinutes: 24 * 60, minSpanMinutes: 6 * 60})
+        : burnRate(samples, now);
+}
+
+/**
  * Turns samples into line segments for drawing, with x and y from 0 to 1.
  * The x axis runs from the start of the window to its reset, and a gap
  * longer than `gapMs` between readings (the computer was asleep, or offline)

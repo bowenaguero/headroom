@@ -352,6 +352,53 @@ export function formatMoney(amount, currency = 'USD') {
 }
 
 /**
+ * Formats money without cents when they are zero: "$300", "$18.02".
+ *
+ * @param {number} amount amount in major units
+ * @param {string} currency ISO currency code
+ * @returns {string}
+ */
+export function formatMoneyCompact(amount, currency = 'USD') {
+    return formatMoney(amount, currency).replace(/\.00(?=$| )/, '');
+}
+
+/**
+ * What is left of a spend limit per remaining day, to last until the reset.
+ * The last day counts as a whole day.
+ *
+ * @param {{used: number, limit: number|null}} extra spend and its limit
+ * @param {Date} resetsAt when the limit resets
+ * @param {Date} [now] current time, for tests
+ * @returns {number|null} null once the limit is spent or the reset has passed
+ */
+export function dailyBudget(extra, resetsAt, now = new Date()) {
+    if (!extra?.limit)
+        return null;
+    const left = extra.limit - extra.used;
+    const days = (resetsAt.getTime() - now.getTime()) / 86400e3;
+    if (left <= 0 || days <= 0)
+        return null;
+    return left / Math.max(1, days);
+}
+
+/**
+ * Formats a burn rate as spend per day: "+$4.20 a day lately".
+ *
+ * @param {number|null} ratePerHour percentage points of the limit per hour
+ * @param {number} limit the spend limit, in major units
+ * @param {string} currency ISO currency code
+ * @returns {string}
+ */
+export function formatSpendRate(ratePerHour, limit, currency = 'USD') {
+    if (ratePerHour === null || ratePerHour === undefined)
+        return '';
+    const perDay = ratePerHour * 24 / 100 * limit;
+    if (perDay < 0.005)
+        return 'Idle lately';
+    return `+${formatMoney(perDay, currency)} a day lately`;
+}
+
+/**
  * Reads the access token out of a Claude Code credentials file.
  *
  * @param {string} text file contents

@@ -5,7 +5,7 @@ import System from 'system';
 
 import {
     MAX_SAMPLES, burnRate, emptyHistory, formatRate, isNewWindow, parseHistory,
-    recordSample, samplesFor, serializeHistory, sparklineSegments, thinSamples,
+    recordSample, samplesFor, serializeHistory, sparklineSegments, thinSamples, windowRate,
 } from '../headroom@bowenaguero.github.io/lib/history.js';
 
 let failures = 0;
@@ -217,6 +217,19 @@ test('formatRate', () => {
     eq(formatRate(4.26), '+4.3% per hour lately');
     eq(formatRate(18.4), '+18% per hour lately');
     eq(formatRate(0.5, 'day'), '+12% per day lately');
+});
+
+test('windowRate measures a month over a day, not half an hour', () => {
+    const now = new Date('2026-12-20T12:00:00Z');
+    // Flat for a day, then 1 point in the last half hour.
+    const samples = [];
+    for (let m = 24 * 60; m >= 0; m -= 10)
+        samples.push({t: now.getTime() - m * 60000, p: m > 30 ? 10 : 10 + (30 - m) / 30});
+    near(windowRate(samples, 'session', now), 2, 0.01);
+    if (!(windowRate(samples, 'monthly', now) < 0.1))
+        throw new Error('a busy half hour should barely move the monthly rate');
+    // Under six hours of readings is too little to say.
+    eq(windowRate(samples.slice(-30), 'monthly', now), null);
 });
 
 print(`\n${passes} passed, ${failures} failed`);

@@ -19,14 +19,15 @@ const MODEL_PREFIX = 'model:';
  * @param {object} [options]
  * @param {boolean} [options.models] include per-model limits
  * @returns {Array<{key: string, label: string, tag: string, percent: number, resetsAt: Date|null, hours: number}>}
- *   `tag` is the short name drawn next to the percentage ('' for the session)
+ *   `tag` is the short name drawn next to the percentage ('' for the session,
+ *   and for the monthly limit, which is the only limit on its plan)
  */
 export function panelChoices(usage, {models = true, now = new Date()} = {}) {
     const choices = [];
     // Only on a plan whose one limit is a monthly spend cap.
     const monthly = monthlyWindow(usage, now);
     if (monthly)
-        choices.push({...monthly, key: 'monthly', label: 'Monthly', tag: 'Month', hours: monthHours(monthly.resetsAt)});
+        choices.push({...monthly, key: 'monthly', label: 'Monthly', tag: '', hours: monthHours(monthly.resetsAt)});
     if (usage?.session)
         choices.push({...usage.session, key: 'session', label: 'Session', tag: '', hours: 5});
     if (usage?.weekly)
