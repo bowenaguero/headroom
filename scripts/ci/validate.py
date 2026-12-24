@@ -128,6 +128,17 @@ def check_schema(meta):
             error(f"schema path {path} should be under /org/gnome/shell/extensions/", rel)
 
 
+def check_stylesheet():
+    """St turns a negative margin into a huge width, which hides the actor."""
+    path = SRC / "stylesheet.css"
+    # Blank out comments but keep their newlines, so line numbers hold.
+    css = re.sub(r"/\*.*?\*/", lambda m: "\n" * m[0].count("\n"), path.read_text(), flags=re.S)
+    for n, line in enumerate(css.splitlines(), 1):
+        if re.search(r"\bmargin(-\w+)?\s*:[^;]*-[\d.]", line):
+            error(f"stylesheet.css line {n} sets a negative margin, which GNOME Shell can't lay out",
+                  path.relative_to(ROOT))
+
+
 def check_tag(meta, tag):
     want = tag.removeprefix("refs/tags/").removeprefix("v")
     have = meta.get("version-name")
@@ -218,6 +229,7 @@ def main():
         print(json.dumps(m))
         return
     check_schema(meta)
+    check_stylesheet()
     if args.tag:
         check_tag(meta, args.tag)
     if not errors:
