@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.1](https://github.com/bowenaguero/headroom/compare/v0.4.0...v0.4.1) (2026-12-24)
+
+
+### Fixed
+
+* keep the top bar indicator visible when it names a limit ([#24](https://github.com/bowenaguero/headroom/issues/24)) ([ffceefb](https://github.com/bowenaguero/headroom/commit/ffceefbe6ca5e4a94533dd0e41bdf72ebd3e7c5d))
+
 ## [0.4.0](https://github.com/bowenaguero/headroom/compare/v0.3.0...v0.4.0) (2026-12-24)
 
 
