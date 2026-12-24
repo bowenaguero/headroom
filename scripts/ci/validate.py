@@ -35,6 +35,8 @@ ALLOWED_IN_ZIP = [
     r"lib/[\w-]+\.js",
     r"schemas/[\w.-]+\.gschema\.xml",
     r"icons/.+\.(svg|png)",
+    r"fonts/[\w-]+\.ttf",
+    r"fonts/OFL\.txt",
     r"LICENSE",
 ]
 

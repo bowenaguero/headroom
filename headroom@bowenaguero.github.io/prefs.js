@@ -9,6 +9,7 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
 import {panelLimitOptions} from './lib/panel.js';
+import {applyGeist} from './lib/prefsStyle.js';
 import {isAvailable as secretAvailable, lookupSessionKey, storeSessionKey} from './lib/secret.js';
 
 const AUTH_SOURCES = [
@@ -95,7 +96,7 @@ function captureShortcut(parent, done) {
         modal: true,
         resizable: false,
         default_width: 380,
-        title: 'Set Shortcut',
+        title: 'Set shortcut',
     });
     const status = new Adw.StatusPage({
         icon_name: 'preferences-desktop-keyboard-shortcuts-symbolic',
@@ -138,6 +139,7 @@ export default class HeadroomPreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
         window.set_default_size(640, 760);
+        applyGeist(window, this.dir);
 
         // What you look at, what tells you things, and how it connects: the
         // settings people change most come first.
@@ -172,7 +174,7 @@ export default class HeadroomPreferences extends ExtensionPreferences {
     }
 
     _topBarGroup(settings) {
-        const group = new Adw.PreferencesGroup({title: 'Top Bar'});
+        const group = new Adw.PreferencesGroup({title: 'Top bar'});
         group.add(comboRow(settings, 'panel-mode', PANEL_MODES, 'Style'));
         group.add(comboRow(settings, 'panel-limit', panelLimitOptions(), 'Limit',
             'Automatic shows the session'));
@@ -195,7 +197,7 @@ export default class HeadroomPreferences extends ExtensionPreferences {
 
     _signInGroup(settings) {
         const group = new Adw.PreferencesGroup({
-            title: 'Sign In',
+            title: 'Sign in',
             description: 'Automatic uses your Claude Code login when there is one, and a claude.ai session key otherwise.',
         });
         group.add(comboRow(settings, 'auth-source', AUTH_SOURCES, 'Sign in with'));
@@ -219,7 +221,7 @@ export default class HeadroomPreferences extends ExtensionPreferences {
 
     _sessionKeyGroup(window, settings) {
         const group = new Adw.PreferencesGroup({
-            title: 'claude.ai Session Key',
+            title: 'claude.ai session key',
             description: 'Sign in at claude.ai, open the browser’s developer tools, and copy the value of the “sessionKey” cookie. ' +
                 'The key is kept in your GNOME keyring.',
         });
