@@ -17,7 +17,7 @@ and get a heads-up before you run out.
 
 <br>
 
-<img src="docs/menu.png" alt="Headroom's menu open from the top bar: an amber ring showing the current session at 78% used, with the headline that it runs out in about 26 minutes at your current pace and resets in 2 hours 12 minutes, a chart of usage so far this session with a dashed line showing where it is heading, then quieter rows for the weekly limits of all models, Fable and Opus, extra usage spend this month, and Claude Code usage by project for today" width="420">
+<img src="docs/menu.png" alt="Headroom's menu open from the top bar: an amber ring showing the current session at 78% used, with the headline that it runs out in about 30 minutes at your current pace and resets in 2 hours 12 minutes, a chart of usage so far this session with a dashed line showing where it is heading, then quieter rows for the weekly limits of all models, Fable and Opus, extra usage spend this month, and Claude Code usage by project for today" width="420">
 
 </div>
 
@@ -179,7 +179,7 @@ If you use Claude Code, there's nothing to do. Headroom finds your login on its 
 
 By default Headroom uses your Claude Code login when there is one and falls back to the session key otherwise. You can pin either one in the preferences.
 
-<p align="center"><img src="docs/signin.png" alt="Headroom's menu when not signed in, asking you to log in to Claude Code or add a claude.ai session key, with an Open Preferences button" width="360"></p>
+<p align="center"><img src="docs/signin.png" alt="Headroom's menu when not signed in, asking you to log in to Claude Code or add a claude.ai session key, with an Open preferences button" width="360"></p>
 
 If Headroom can't find a login, its menu tells you so, with a button that opens the preferences.
 
@@ -346,6 +346,15 @@ Headroom refreshes every 5 minutes by default, more often near a limit and less 
 </details>
 
 <details>
+<summary><b>The menu isn't using the Geist font.</b></summary>
+
+<br>
+
+Headroom comes with Geist, but only GNOME 48 and later can load a font from an extension. On GNOME 45 to 47 it uses your system font unless you install [Geist](https://vercel.com/font) yourself.
+
+</details>
+
+<details>
 <summary><b>Headroom doesn't show up after installing.</b></summary>
 
 <br>
@@ -424,10 +433,14 @@ headroom@bowenaguero.github.io/
 ├── prefs.js          preferences window (libadwaita)
 ├── lib/
 │   ├── api.js        fetching usage over HTTP
+│   ├── fonts.js      loads the bundled Geist font
 │   ├── panel.js      which limit the top bar shows, no GNOME imports
+│   ├── prefsStyle.js Geist styling for the preferences window
 │   ├── secret.js     keyring storage for the session key
 │   ├── usage.js      parsing, formatting and pace forecast, no GNOME imports
 │   └── widgets.js    the ring, bars and other menu widgets
+├── stylesheet.css    menu and top bar styles, with the Geist colors they use
+├── fonts/            Geist, under the SIL Open Font License
 └── schemas/          GSettings schema
 scripts/install.sh    one-line installer
 scripts/ci/           CI checks and the GNOME Shell smoke test
@@ -440,6 +453,6 @@ Before opening a pull request, run `make lint` and `make test`, and include a sc
 
 ## License
 
-Headroom is released under the [MIT License](LICENSE).
+Headroom is released under the [MIT License](LICENSE). It bundles the Geist typeface, which is under the [SIL Open Font License](headroom@bowenaguero.github.io/fonts/OFL.txt).
 
 <sub>Claude is a trademark of Anthropic PBC. Headroom is not affiliated with, endorsed by, or sponsored by Anthropic.</sub>

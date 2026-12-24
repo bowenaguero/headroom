@@ -14,6 +14,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
 import {UsageClient} from './lib/api.js';
+import {loadGeist} from './lib/fonts.js';
 import {accumulateScroll, cycleChoice, panelChoices, resolvePanelChoice} from './lib/panel.js';
 import {burnRate, emptyHistory, formatRate, recordSample, samplesFor, sparklineSegments} from './lib/history.js';
 import {LocalLogScanner, projectDirs} from './lib/localLogs.js';
@@ -30,10 +31,7 @@ import {IconButton, Meter, Ring, Sparkline} from './lib/widgets.js';
 
 const SESSION_HOURS = 5;
 const WEEK_HOURS = 7 * 24;
-const HERO_RING = 112;
-const PANEL_RING = 15;
 const METER_WIDTH = 150;
-const SPARKLINE_HEIGHT = 44;
 // Readings further apart than this many refresh intervals are not joined by
 // a line in the history chart (the computer slept or was offline).
 const GAP_INTERVALS = 3;
@@ -72,6 +70,23 @@ function setSeverity(actor, percent) {
         actor.remove_style_class_name(c);
     if (percent !== null && percent !== undefined)
         actor.add_style_class_name(`headroom-${severity(percent)}`);
+}
+
+/**
+ * Keeps the `headroom-light` class on `actor` while the shell theme is light
+ * there. The stylesheet never sets the actor's own text color, so that color
+ * still comes from the theme, and dark text means a light background.
+ *
+ * @param {St.Widget} actor the menu box or the top bar box
+ */
+function followColorScheme(actor) {
+    actor.connect('style-changed', () => {
+        const {red, green, blue} = actor.get_theme_node().get_foreground_color();
+        if ((red + green + blue) / 3 < 128)
+            actor.add_style_class_name('headroom-light');
+        else
+            actor.remove_style_class_name('headroom-light');
+    });
 }
 
 function capitalize(s) {
@@ -153,6 +168,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         });
 
         this._buildPanel();
+        loadGeist(this.create_pango_context().get_font_map(), extension.dir);
         this._buildMenu();
 
         this._settingsChangedId = this._settings.connect('changed', (_s, key) => {
@@ -205,10 +221,9 @@ class HeadroomIndicator extends PanelMenu.Button {
         const panelBox = box(false, {style_class: 'panel-status-menu-box headroom-panel'});
         this._panelRing = new Ring({
             style_class: 'headroom-panel-ring',
-            width: PANEL_RING,
-            height: PANEL_RING,
             y_align: Clutter.ActorAlign.CENTER,
         });
+        followColorScheme(panelBox);
         this._panelTag = label('', 'headroom-panel-tag');
         this._panelLabel = label('', 'headroom-panel-label');
         panelBox.add_child(this._panelRing);
@@ -273,6 +288,7 @@ class HeadroomIndicator extends PanelMenu.Button {
 
     _buildMenu() {
         this.menu.box.add_style_class_name('headroom-menu');
+        followColorScheme(this.menu.box);
 
         // The card goes straight into the menu box rather than a menu item,
         // so it is not styled as an inactive row.
@@ -307,7 +323,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         // Hero: the window that matters most right now.
         this._hero = box(false, {style_class: 'headroom-hero'});
         const ringStack = new St.Widget({layout_manager: new Clutter.BinLayout(), style_class: 'headroom-hero-ring-stack'});
-        this._heroRing = new Ring({style_class: 'headroom-hero-ring', width: HERO_RING, height: HERO_RING});
+        this._heroRing = new Ring({style_class: 'headroom-hero-ring'});
         ringStack.add_child(this._heroRing);
         const center = box(true, {x_align: Clutter.ActorAlign.CENTER, y_align: Clutter.ActorAlign.CENTER});
         this._heroValue = label('', 'headroom-hero-value', {x_align: Clutter.ActorAlign.CENTER});
@@ -317,10 +333,10 @@ class HeadroomIndicator extends PanelMenu.Button {
         ringStack.add_child(center);
         this._hero.add_child(ringStack);
 
-        // Eyebrow, then the one thing to know (when it resets, or when it
+        // Which limit this is, then the one thing to know (when it resets, or when it
         // runs out at this pace), then the details in quieter text.
         const info = box(true, {style_class: 'headroom-hero-info', y_align: Clutter.ActorAlign.CENTER, x_expand: true});
-        this._heroEyebrow = label('', 'headroom-eyebrow');
+        this._heroName = label('', 'headroom-hero-name');
         this._heroHeadline = label('', 'headroom-hero-headline');
         this._heroDetail = label('', 'headroom-hero-detail');
         this._pace = box(false, {style_class: 'headroom-pace'});
@@ -328,7 +344,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._paceText = label('', 'headroom-pace-text');
         this._pace.add_child(this._paceDot);
         this._pace.add_child(this._paceText);
-        info.add_child(this._heroEyebrow);
+        info.add_child(this._heroName);
         info.add_child(this._heroHeadline);
         info.add_child(this._heroDetail);
         info.add_child(this._pace);
@@ -337,7 +353,7 @@ class HeadroomIndicator extends PanelMenu.Button {
 
         // History of the hero's window, with where it is heading.
         this._historyBox = box(true, {style_class: 'headroom-history'});
-        this._sparkline = new Sparkline({style_class: 'headroom-sparkline', x_expand: true, height: SPARKLINE_HEIGHT});
+        this._sparkline = new Sparkline({style_class: 'headroom-sparkline', x_expand: true});
         this._historyBox.add_child(this._sparkline);
         this._historyEmpty = label('The chart fills in as Headroom checks your usage', 'headroom-empty');
         this._historyBox.add_child(this._historyEmpty);
@@ -363,7 +379,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._messageDetail = label('', 'headroom-message-detail', {x_align: Clutter.ActorAlign.FILL, x_expand: true});
         this._messageDetail.clutter_text.line_wrap = true;
         this._messageDetail.clutter_text.set_line_alignment(1);
-        this._messageButton = new St.Button({style_class: 'headroom-message-button button', x_align: Clutter.ActorAlign.CENTER, can_focus: true});
+        this._messageButton = new St.Button({style_class: 'headroom-message-button', x_align: Clutter.ActorAlign.CENTER, can_focus: true});
         this._messageButton.connect('clicked', () => this._messageAction?.());
         this._message.add_child(this._messageBadge);
         this._message.add_child(this._messageTitle);
@@ -375,7 +391,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         // Weekly limits and extra usage.
         this._details = box(true, {style_class: 'headroom-details'});
         const weeklyHead = box(false, {style_class: 'headroom-section-head'});
-        weeklyHead.add_child(label('WEEKLY LIMITS', 'headroom-section-title'));
+        weeklyHead.add_child(label('Weekly limits', 'headroom-section-title'));
         weeklyHead.add_child(new St.Widget({x_expand: true}));
         this._weeklyReset = label('', 'headroom-section-meta');
         weeklyHead.add_child(this._weeklyReset);
@@ -383,8 +399,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._limitsBox = box(true, {style_class: 'headroom-limits'});
         this._details.add_child(this._limitsBox);
 
-        this._extraHead = box(false, {style_class: 'headroom-section-head'});
-        this._extraTitle = label('EXTRA USAGE', 'headroom-section-title');
+        this._extraHead = box(false, {style_class: 'headroom-section-head headroom-extra-head'});
+        this._extraTitle = label('Extra usage', 'headroom-section-title');
         this._extraHead.add_child(this._extraTitle);
         this._details.add_child(this._extraHead);
         this._extraRow = new LimitRow('This month');
@@ -400,7 +416,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         footer.add_child(this._statusDot);
         footer.add_child(this._footerText);
         footer.add_child(new St.Widget({x_expand: true}));
-        const link = new St.Button({style_class: 'headroom-link', label: 'Usage page', can_focus: true});
+        const link = new St.Button({style_class: 'headroom-link', label: 'Usage page ↗', accessible_name: 'Open the usage page', can_focus: true});
         link.connect('clicked', () => {
             this.menu.close();
             Gio.AppInfo.launch_default_for_uri_async(USAGE_PAGE, null, null, null);
@@ -413,7 +429,7 @@ class HeadroomIndicator extends PanelMenu.Button {
     _buildLocal(card) {
         this._local = box(true, {style_class: 'headroom-local'});
         const head = box(false, {style_class: 'headroom-section-head'});
-        head.add_child(label('CLAUDE CODE', 'headroom-section-title'));
+        head.add_child(label('Claude Code', 'headroom-section-title'));
         head.add_child(new St.Widget({x_expand: true}));
         const toggle = box(false, {style_class: 'headroom-segmented'});
         this._rangeButtons = new Map();
@@ -752,7 +768,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._primary.opacity = stale ? 160 : 255;
 
         // Footer
-        this._statusDot.style_class = `headroom-status-dot ${this._error ? 'headroom-status-error' : 'headroom-status-live'}`;
+        this._statusDot.visible = Boolean(this._error);
         const parts = [];
         if (stale && this._updatedAt)
             parts.push(`Last updated ${formatAgo(this._updatedAt)}`);
@@ -824,7 +840,7 @@ class HeadroomIndicator extends PanelMenu.Button {
                 tone: 'accent',
                 title: 'Sign in to see your usage',
                 body: this._error.message,
-                action: 'Open Preferences',
+                action: 'Open preferences',
                 onAction: () => this._openPreferences(),
             };
         }
@@ -838,7 +854,7 @@ class HeadroomIndicator extends PanelMenu.Button {
                     ? 'Headroom will check again when Claude allows it.'
                     : 'Headroom keeps trying in the background.',
                 detail: limited ? '' : this._error.message,
-                action: limited ? null : 'Try Again',
+                action: limited ? null : 'Try again',
                 onAction: () => this.refresh(),
             };
         }
@@ -865,7 +881,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._heroRing.marker = elapsedFraction(primary.resetsAt, hours) ?? -1;
         setSeverity(this._heroRing, colors ? primary.percent : 0);
 
-        this._heroEyebrow.text = {session: 'CURRENT SESSION', weekly: 'THIS WEEK', monthly: 'THIS MONTH'}[primary.key];
+        this._heroName.text = {session: 'Current session', weekly: 'This week', monthly: 'This month'}[primary.key];
         const countdown = formatCountdown(primary.resetsAt);
         const resetIn = countdown === 'now' ? 'Resets now' : countdown ? `Resets in ${countdown}` : '';
         const resetAt = primary.resetsAt ? this._formatClock(primary.resetsAt) : '';
@@ -973,7 +989,7 @@ class HeadroomIndicator extends PanelMenu.Button {
 
         const extra = usage.extra;
         // On a monthly-only plan the spend is the limit itself, not extra.
-        this._extraTitle.text = primary.key === 'monthly' ? 'MONTHLY SPEND' : 'EXTRA USAGE';
+        this._extraTitle.text = primary.key === 'monthly' ? 'Monthly spend' : 'Extra usage';
         this._extraHead.visible = Boolean(extra);
         this._extraRow.actor.visible = Boolean(extra);
         if (extra) {
