@@ -10,7 +10,13 @@ curl -fsSL https://raw.githubusercontent.com/bowenaguero/headroom/main/scripts/i
 
 The script downloads the latest release, installs it for your user, and enables it. GNOME only loads new extensions at login, so log out and back in if the ring doesn't appear in your top bar right away.
 
-Run the same command again to update.
+Run the same command again to update, or see below.
+
+## Updating
+
+Open **Preferences → General → About**, press **Check for updates**, then **Update**. Headroom downloads the latest release from GitHub, checks it against the SHA-256 checksum GitHub lists for it, and installs it with `gnome-extensions install`. GNOME loads extension code once per login, so log out and back in to start using the new version. Until then the menu and the preferences keep showing the version that is running.
+
+Headroom never checks for updates on its own. The button only replaces a copy installed for your user: for a system-wide copy or a `make link` checkout it tells you about the new version, and you update it the way you installed it.
 
 ## From a release zip
 

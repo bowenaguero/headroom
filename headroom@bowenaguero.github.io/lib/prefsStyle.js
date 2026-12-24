@@ -51,7 +51,9 @@ ${w} list.boxed-list button:not(.flat) {
     font-weight: 500;
 }
 ${w} list.boxed-list button:not(.flat):hover { background-color: ${t.gray100}; }
-${w} list.boxed-list button.flat { border-radius: 6px; }
+${w} list.boxed-list button.suggested-action { background-color: ${t.gray1000}; color: ${t.bg100}; box-shadow: none; }
+${w} list.boxed-list button.suggested-action:hover { background-color: ${t.gray900}; }
+${w} list.boxed-list button.flat { border-radius: 6px; font-weight: 500; }
 ${w} switch { background-color: ${t.gray500}; }
 ${w} switch:checked { background-color: ${t.blue700}; }
 `;

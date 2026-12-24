@@ -310,6 +310,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         // Header
         const header = box(false, {style_class: 'headroom-header'});
         header.add_child(label('Headroom', 'headroom-wordmark'));
+        header.add_child(label(`v${this._extension.metadata['version-name']}`, 'headroom-version', {y_align: Clutter.ActorAlign.CENTER}));
         this._planPill = label('', 'headroom-pill', {y_align: Clutter.ActorAlign.CENTER});
         header.add_child(this._planPill);
         header.add_child(new St.Widget({x_expand: true}));

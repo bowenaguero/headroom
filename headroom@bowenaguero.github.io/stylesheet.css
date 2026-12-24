@@ -107,6 +107,11 @@
   letter-spacing: -0.28px;
 }
 
+.headroom-version {
+  font-size: 0.86em;
+  color: #a0a0a0;
+}
+
 .headroom-pill {
   font-size: 0.86em;
   font-weight: 500;
@@ -480,6 +485,7 @@
 
 .headroom-light .headroom-card { color: #171717; }
 
+.headroom-light .headroom-version,
 .headroom-light .headroom-hero-unit,
 .headroom-light .headroom-hero-name,
 .headroom-light .headroom-hero-detail,

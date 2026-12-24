@@ -24,6 +24,7 @@ test:
 	gjs -m tests/polling.test.js
 	gjs -m tests/api.test.js
 	gjs -m tests/panel.test.js
+	gjs -m tests/updates.test.js
 
 lint:
 	@[ -d node_modules ] || npm ci --no-audit --no-fund
