@@ -99,7 +99,7 @@ export class UsageClient {
     _credentialsFile() {
         let dir = this._settings.get_string('claude-config-dir').trim();
         if (!dir)
-            dir = GLib.getenv('CLAUDE_CONFIG_DIR') || GLib.build_filenamev([GLib.get_home_dir(), '.claude']);
+            dir = GLib.getenv('CLAUDE_CONFIG_DIR')?.split(',')[0].trim() || GLib.build_filenamev([GLib.get_home_dir(), '.claude']);
         else if (dir.startsWith('~/'))
             dir = GLib.build_filenamev([GLib.get_home_dir(), dir.slice(2)]);
         return Gio.File.new_for_path(GLib.build_filenamev([dir, '.credentials.json']));

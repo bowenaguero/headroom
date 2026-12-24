@@ -64,7 +64,7 @@ test('panelChoices offers the monthly limit only on a monthly-only plan', () => 
     const monthlyOnly = {session: null, weekly: null, models: [], extra: {used: 18, limit: 300, currency: 'USD'}};
     const choices = panelChoices(monthlyOnly, {now});
     eq(keys(choices), ['monthly']);
-    eq(choices[0].tag, 'Month');
+    eq(choices[0].tag, '');
     eq(choices[0].hours, 31 * 24);
     eq(keys(panelChoices({...USAGE, extra: {used: 18, limit: 300, currency: 'USD'}}, {now})),
         ['session', 'weekly', 'model:opus', 'model:sonnet']);

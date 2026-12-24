@@ -18,6 +18,11 @@ const AUTH_SOURCES = [
     ['session-key', 'claude.ai session key'],
 ];
 
+const LOCAL_RANGES = [
+    ['today', 'Today'],
+    ['week', 'Last 7 days'],
+];
+
 const PANEL_MODES = [
     ['icon-and-percent', 'Ring and percentage'],
     ['percent', 'Percentage only'],
@@ -192,6 +197,9 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         group.add(switchRow(settings, 'local-analytics', 'Claude Code usage',
             'Tokens and estimated cost by project, read from Claude Code’s logs. ' +
             'Only counts and names are kept, and nothing leaves this computer'));
+        const range = comboRow(settings, 'local-analytics-range', LOCAL_RANGES, 'Claude Code period');
+        settings.bind('local-analytics', range, 'sensitive', Gio.SettingsBindFlags.GET);
+        group.add(range);
         return group;
     }
 

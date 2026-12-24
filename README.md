@@ -36,13 +36,13 @@ It works with the Claude Code login you already have, with nothing to configure.
 <td width="50%" valign="top">
 
 **A ring in the top bar**<br>
-Your current session usage (or weekly usage on plans without a 5-hour window) as a ring and a percentage that warm up in color as you get closer to the limit.
+Your current session usage (or weekly usage on plans without a 5-hour window, or monthly spend on plans like Claude Enterprise that have only that) as a ring and a percentage that warm up in color as you get closer to the limit.
 
 </td>
 <td width="50%" valign="top">
 
 **Every limit in one menu**<br>
-A large ring for the current session, then bars for the weekly limit, each per-model weekly limit your plan has, and extra usage spend this month.
+A large ring for the current session, then bars for the weekly limit, each per-model weekly limit your plan has, and extra usage spend this month. On a plan with only a monthly spend limit, it shows the money left and how much you can spend a day to last the month.
 
 </td>
 </tr>
@@ -241,6 +241,7 @@ Settings are split into three pages: **General** (top bar, menu and shortcuts), 
 | Middle-click to refresh | On | Middle-click the indicator to check your usage now |
 | Open the menu | Off | A keyboard shortcut, such as Super+U, that opens Headroom's menu |
 | Claude Code usage | On | Show Claude Code tokens and estimated cost from the logs on this computer |
+| Claude Code period | Today | Count Claude Code usage for today or the last 7 days (also a switch in the menu) |
 
 <details>
 <summary><b>How adaptive refresh works</b></summary>
@@ -259,7 +260,7 @@ Settings are split into three pages: **General** (top bar, menu and shortcuts), 
 
 It never checks more than once a minute or waits more than an hour. Usage that keeps moving while you're away, such as a coding agent running on its own, still counts as activity. Opening the menu refreshes a reading older than the normal pace.
 
-Failed checks back off whether or not it's on: network errors retry after a minute, doubling up to 15 minutes, and recheck as soon as the network comes back. When Claude rate limits Headroom, it waits as long as Claude asks, or backs off from 5 minutes. While the screen is locked GNOME turns extensions off, so nothing is checked; Headroom checks again when you unlock.
+Failed checks back off whether or not it's on: network errors retry after a minute, doubling up to 15 minutes, and recheck as soon as the network comes back. When Claude rate limits Headroom, it waits as long as Claude asks, or backs off from 5 minutes. While the screen is locked GNOME turns extensions off, so nothing is checked; Headroom checks again when you unlock, and shortly after the computer wakes from sleep.
 
 </details>
 

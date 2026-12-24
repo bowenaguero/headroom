@@ -16,7 +16,7 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import {UsageClient} from './lib/api.js';
 import {loadGeist} from './lib/fonts.js';
 import {accumulateScroll, cycleChoice, panelChoices, resolvePanelChoice} from './lib/panel.js';
-import {burnRate, emptyHistory, formatRate, recordSample, samplesFor, sparklineSegments} from './lib/history.js';
+import {emptyHistory, formatRate, recordSample, samplesFor, sparklineSegments, windowRate} from './lib/history.js';
 import {LocalLogScanner, projectDirs} from './lib/localLogs.js';
 import {formatCost, formatTokens, rangeStart} from './lib/localUsage.js';
 import {
@@ -24,8 +24,8 @@ import {
 } from './lib/polling.js';
 import {HistoryStore} from './lib/store.js';
 import {
-    crossedThresholds, elapsedFraction, forecast, formatAgo, formatCountdown,
-    formatMoney, monthHours, monthlyWindow, primaryWindow, severity, shouldNotifyReset,
+    crossedThresholds, dailyBudget, elapsedFraction, forecast, formatAgo, formatCountdown,
+    formatMoney, formatMoneyCompact, formatSpendRate, monthHours, monthlyWindow, primaryWindow, severity, shouldNotifyReset,
 } from './lib/usage.js';
 import {IconButton, Meter, Ring, Sparkline} from './lib/widgets.js';
 
@@ -198,6 +198,18 @@ class HeadroomIndicator extends PanelMenu.Button {
             if (available && this._error && !this._error.auth && this._mayCheckEarly())
                 this._scheduleIn(RETURN_DELAY_SECONDS);
         });
+        // A sleeping computer misses its scheduled checks, and the clock they
+        // run on stops too, so the last reading may be older than it seems.
+        this._sleepId = Gio.DBus.system.signal_subscribe(
+            'org.freedesktop.login1', 'org.freedesktop.login1.Manager', 'PrepareForSleep',
+            '/org/freedesktop/login1', null, Gio.DBusSignalFlags.NONE,
+            (_c, _sender, _path, _iface, _signal, params) => {
+                const [goingToSleep] = params.deepUnpack();
+                if (goingToSleep || !this._mayCheckEarly())
+                    return;
+                this._lastCheckAt = 0;
+                this._scheduleIn(RETURN_DELAY_SECONDS);
+            });
 
         this._menuOpenId = this.menu.connect('open-state-changed', (_m, open) => {
             if (open) {
@@ -402,9 +414,15 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._extraHead = box(false, {style_class: 'headroom-section-head headroom-extra-head'});
         this._extraTitle = label('Extra usage', 'headroom-section-title');
         this._extraHead.add_child(this._extraTitle);
+        this._extraHead.add_child(new St.Widget({x_expand: true}));
+        this._extraReset = label('', 'headroom-section-meta');
+        this._extraHead.add_child(this._extraReset);
         this._details.add_child(this._extraHead);
         this._extraRow = new LimitRow('This month');
         this._details.add_child(this._extraRow.actor);
+        this._budgetRow = new LimitRow('To last the month');
+        this._budgetRow.meter.visible = false;
+        this._details.add_child(this._budgetRow.actor);
         card.add_child(this._details);
 
         this._buildLocal(card);
@@ -698,6 +716,16 @@ class HeadroomIndicator extends PanelMenu.Button {
         return hoursAway > 20 ? `${dt.format('%a')} ${time}` : time;
     }
 
+    /** A reset date such as "Jan 1", with the time unless it is local midnight. */
+    _formatResetDate(date) {
+        const dt = GLib.DateTime.new_from_unix_local(Math.floor(date.getTime() / 1000));
+        const day = dt.format('%b %-d');
+        if (dt.get_hour() === 0 && dt.get_minute() === 0)
+            return day;
+        const h24 = this._interface.get_string('clock-format') === '24h';
+        return `${day}, ${dt.format(h24 ? '%H:%M' : '%-l:%M %p')}`;
+    }
+
     _render(animate) {
         if (!this._settings)
             return;
@@ -751,7 +779,7 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._messageAction = message.onAction;
         } else {
             const samples = samplesFor(this._history, primary.key, hours);
-            const rate = burnRate(samples);
+            const rate = windowRate(samples, primary.key);
             this._renderHero(primary, hours, rate, {showRemaining, colors, animate});
             this._renderHistory(primary, hours, samples, rate, colors);
             this._renderDetails(usage, primary, {showRemaining, colors});
@@ -903,6 +931,21 @@ class HeadroomIndicator extends PanelMenu.Button {
             detail = f.basis === 'recent' ? 'at your current pace' : 'at this pace';
             pace = [resetIn, resetAt].filter(Boolean).join(' · ');
         }
+        // A monthly limit is money: lead with what's left, and name the reset
+        // by its date, since a countdown in days says little.
+        if (primary.key === 'monthly') {
+            const {used, limit, currency} = this._result.usage.extra;
+            const left = formatMoneyCompact(Math.max(0, limit - used), currency);
+            const resets = this._formatResetDate(primary.resetsAt);
+            if (state === 'limited') {
+                detail = `Resets ${resets}`;
+            } else if (runsOut) {
+                pace = `${left} left · resets ${resets}`;
+            } else {
+                headline = `${left} left`;
+                detail = `of ${formatMoneyCompact(limit, currency)} · resets ${resets}`;
+            }
+        }
         this._heroHeadline.text = headline;
         this._heroHeadline.style_class = 'headroom-hero-headline';
         if (colors && (state === 'limited' || runsOut))
@@ -921,12 +964,17 @@ class HeadroomIndicator extends PanelMenu.Button {
     _renderHistory(primary, hours, samples, rate, colors) {
         const session = primary.key === 'session';
         this._historyTitle.text = {session: 'This session', weekly: 'This week', monthly: 'This month'}[primary.key];
-        this._historyRate.text = formatRate(rate, session ? 'hour' : 'day');
+        const monthly = primary.key === 'monthly';
+        const extra = this._result.usage.extra;
+        this._historyRate.text = monthly
+            ? formatSpendRate(rate, extra.limit, extra.currency)
+            : formatRate(rate, session ? 'hour' : 'day');
 
         // A slow adaptive pace is not a gap in the readings.
         const base = this._baseInterval();
         const slowest = this._settings.get_boolean('adaptive-refresh') ? slowestInterval(base) : base;
-        const gapMs = Math.max(GAP_INTERVALS * base, 1.5 * slowest) * 1000;
+        // Over a month, a night with the computer asleep is not worth showing.
+        const gapMs = Math.max(GAP_INTERVALS * base, 1.5 * slowest, monthly ? 24 * 3600 : 0) * 1000;
         const now = new Date();
         const segments = sparklineSegments(samples, primary.resetsAt, hours, gapMs, now);
         const points = segments.reduce((n, seg) => n + seg.length, 0);
@@ -989,16 +1037,23 @@ class HeadroomIndicator extends PanelMenu.Button {
 
         const extra = usage.extra;
         // On a monthly-only plan the spend is the limit itself, not extra.
-        this._extraTitle.text = primary.key === 'monthly' ? 'Monthly spend' : 'Extra usage';
+        const monthly = primary.key === 'monthly';
+        this._extraTitle.text = monthly ? 'Monthly spend' : 'Extra usage';
+        this._extraReset.text = monthly ? `Resets ${this._formatResetDate(primary.resetsAt)}` : '';
+        const budget = monthly ? dailyBudget(extra, primary.resetsAt) : null;
+        this._budgetRow.actor.visible = budget !== null;
+        if (budget !== null)
+            this._budgetRow.update({percent: 0, elapsed: null, text: `${formatMoney(budget, extra.currency)} a day`, colors: false});
         this._extraHead.visible = Boolean(extra);
         this._extraRow.actor.visible = Boolean(extra);
         if (extra) {
             const pct = extra.limit ? (extra.used / extra.limit) * 100 : 0;
             this._extraRow.update({
+                name: monthly ? 'Spent' : 'This month',
                 percent: pct,
-                elapsed: null,
+                elapsed: monthly ? elapsedFraction(primary.resetsAt, primary.hours) : null,
                 text: extra.limit
-                    ? `${formatMoney(extra.used, extra.currency)} of ${formatMoney(extra.limit, extra.currency)}`
+                    ? `${formatMoney(extra.used, extra.currency)} of ${monthly ? formatMoneyCompact(extra.limit, extra.currency) : formatMoney(extra.limit, extra.currency)}`
                     : formatMoney(extra.used, extra.currency),
                 colors,
             });
@@ -1049,6 +1104,10 @@ class HeadroomIndicator extends PanelMenu.Button {
         if (this._networkId) {
             this._networkMonitor.disconnect(this._networkId);
             this._networkId = 0;
+        }
+        if (this._sleepId) {
+            Gio.DBus.system.signal_unsubscribe(this._sleepId);
+            this._sleepId = 0;
         }
         if (this._activeWatchId) {
             this._idleMonitor.remove_watch(this._activeWatchId);
