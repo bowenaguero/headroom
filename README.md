@@ -112,7 +112,7 @@ Show how much you've used, or flip it around and show the headroom you have left
 <td valign="top">
 
 **Private by design**<br>
-Talks only to Anthropic, over HTTPS. No telemetry, no analytics, no third parties.
+Reads your usage straight from Anthropic, over HTTPS. No telemetry, no analytics, no third parties.
 
 </td>
 </tr>
@@ -136,7 +136,7 @@ curl -fsSL https://raw.githubusercontent.com/bowenaguero/headroom/main/scripts/i
 
 It downloads the latest release, installs it for your user, and turns it on. GNOME only loads new extensions at login, so if the ring doesn't appear in your top bar right away, log out and back in.
 
-To update, run the same command again.
+To update, open **Preferences → General → About** and press **Check for updates**, then **Update**. Log out and back in to start using the new version. Running the command above again works too.
 
 ### From a release zip
 
@@ -222,7 +222,7 @@ Open the preferences from the gear button at the top of Headroom's menu, from th
 gnome-extensions prefs headroom@bowenaguero.github.io
 ```
 
-Settings are split into three pages: **General** (top bar, menu and shortcuts), **Alerts** and **Account** (sign-in and how often to check).
+Settings are split into three pages: **General** (top bar, menu, shortcuts and updates), **Alerts** and **Account** (sign-in and how often to check).
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -284,7 +284,8 @@ gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom toggle-
 
 ## Privacy
 
-- Headroom connects only to Anthropic (`api.anthropic.com` and `claude.ai`), over HTTPS, and only to read your usage.
+- On its own, Headroom connects only to Anthropic (`api.anthropic.com` and `claude.ai`), over HTTPS, and only to read your usage.
+- It connects to GitHub only when you press **Check for updates** or **Update** in the preferences. Nothing about you or your usage is sent.
 - There is no telemetry, no analytics, and no other network traffic.
 - Claude Code usage is read from the session logs in the Claude Code folder (`projects/`), in place, and only token counts, model names, times and project folder names are kept, in memory. Prompts, replies and code are skipped and never stored or sent. Turn it off under **Usage by project and model**.
 - Usage history (percentages and times only) is kept in `~/.cache/headroom/history.json` and never leaves your computer. Delete the file to clear it.
@@ -438,6 +439,7 @@ headroom@bowenaguero.github.io/
 │   ├── panel.js      which limit the top bar shows, no GNOME imports
 │   ├── prefsStyle.js Geist styling for the preferences window
 │   ├── secret.js     keyring storage for the session key
+│   ├── updates.js    finds and installs new releases, for the preferences
 │   ├── usage.js      parsing, formatting and pace forecast, no GNOME imports
 │   └── widgets.js    the ring, bars and other menu widgets
 ├── stylesheet.css    menu and top bar styles, with the Geist colors they use

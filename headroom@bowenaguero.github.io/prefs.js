@@ -7,10 +7,12 @@ import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
+import {PACKAGE_VERSION} from 'resource:///org/gnome/Shell/Extensions/js/misc/config.js';
 
 import {panelLimitOptions} from './lib/panel.js';
 import {applyGeist} from './lib/prefsStyle.js';
 import {isAvailable as secretAvailable, lookupSessionKey, storeSessionKey} from './lib/secret.js';
+import {RELEASES_PAGE, Updater, canReplace, installedVersion, isNewer} from './lib/updates.js';
 
 const AUTH_SOURCES = [
     ['auto', 'Automatic'],
@@ -155,6 +157,7 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         general.add(this._topBarGroup(settings));
         general.add(this._menuGroup(settings));
         general.add(this._shortcutGroup(window, settings));
+        general.add(this._aboutGroup(window));
         window.add(general);
 
         const alerts = new Adw.PreferencesPage({
@@ -364,6 +367,74 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         row.activatable_widget = set;
         group.add(row);
 
+        return group;
+    }
+
+    /** The running version, and a button that looks for a newer one. */
+    _aboutGroup(window) {
+        // The metadata comes from the running shell, so after an update it is
+        // still the old version until the next login.
+        const version = this.metadata['version-name'];
+        const updater = new Updater({version, shellVersion: PACKAGE_VERSION});
+        const cancellable = new Gio.Cancellable();
+        let release = null;
+
+        const group = new Adw.PreferencesGroup({title: 'About'});
+        const row = new Adw.ActionRow({title: `Version ${version}`});
+        const notes = new Gtk.Button({label: 'Release page ↗', valign: Gtk.Align.CENTER, css_classes: ['flat']});
+        const button = new Gtk.Button({valign: Gtk.Align.CENTER});
+        row.add_suffix(notes);
+        row.add_suffix(button);
+        group.add(row);
+
+        const show = (subtitle, {label = 'Check for updates', busy = false, page = false, primary = false, done = false} = {}) => {
+            row.subtitle = GLib.markup_escape_text(subtitle, -1);
+            button.label = label;
+            button.sensitive = !busy;
+            button.visible = !done;
+            button.css_classes = primary ? ['suggested-action'] : [];
+            notes.visible = page;
+        };
+        const showInstalled = next => show(`Version ${next} is installed. Log out and back in to start using it`, {done: true});
+
+        const check = async () => {
+            show('Checking…', {busy: true});
+            release = await updater.check(cancellable);
+            if (!release)
+                show('You’re up to date');
+            else if (canReplace(this.dir))
+                show(`Version ${release.version} is available`, {label: 'Update', page: true, primary: true});
+            else
+                show(`Version ${release.version} is available. Update it the way you installed it`, {page: true, done: true});
+        };
+        const install = async () => {
+            show(`Installing version ${release.version}…`, {label: 'Update', busy: true});
+            await updater.install(release, this.dir, cancellable);
+            showInstalled(release.version);
+        };
+
+        button.connect('clicked', async () => {
+            try {
+                await (release ? install() : check());
+            } catch (e) {
+                if (cancellable.is_cancelled())
+                    return;
+                release = null;
+                show(e.message, {label: 'Try again', page: true});
+            }
+        });
+        notes.connect('clicked', () => Gio.AppInfo.launch_default_for_uri(release?.page ?? RELEASES_PAGE, null));
+        window.connect('close-request', () => {
+            cancellable.cancel();
+            updater.destroy();
+            return false;
+        });
+
+        const onDisk = installedVersion(this.dir);
+        if (isNewer(onDisk, version))
+            showInstalled(onDisk);
+        else
+            show('Asks GitHub for a newer version, only when you press the button');
         return group;
     }
 }
