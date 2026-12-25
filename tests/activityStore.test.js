@@ -50,9 +50,12 @@ function fire(event, extra = {}, id = 's-1') {
     const input = JSON.stringify({
         session_id: id, transcript_path: '/t.jsonl', cwd: '/home/me/my "app"', prompt_id: 'p', hook_event_name: event, ...extra,
     });
-    const proc = Gio.Subprocess.new(['sh', '-c', hookCommand(script, event)],
-        Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
-    const [, out, err] = proc.communicate_utf8(input, null);
+    // From a file: a hook that ends without reading would break a pipe.
+    GLib.file_set_contents(`${temp}/input.json`, input);
+    const launcher = new Gio.SubprocessLauncher({flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE});
+    launcher.set_stdin_file_path(`${temp}/input.json`);
+    const proc = launcher.spawnv(['sh', '-c', hookCommand(script, event)]);
+    const [, out, err] = proc.communicate_utf8(null, null);
     eq([proc.get_exit_status(), out, err], [0, '', ''], `${event} output`);
     const file = `${path}/sessions/${id}.json`;
     return exists(file) ? JSON.parse(read(file)) : null;
