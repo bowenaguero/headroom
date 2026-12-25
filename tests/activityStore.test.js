@@ -143,7 +143,7 @@ await test('watch reports a change', async () => {
 });
 
 await test('uninstall takes only its own hooks out, through a link', async () => {
-    GLib.rename(settingsPath, `${temp}/dotfiles.json`);
+    Gio.File.new_for_path(settingsPath).move(Gio.File.new_for_path(`${temp}/dotfiles.json`), Gio.FileCopyFlags.NONE, null, null);
     Gio.File.new_for_path(settingsPath).make_symbolic_link(`${temp}/dotfiles.json`, null);
     await store.uninstall(claude);
     eq(JSON.parse(read(`${temp}/dotfiles.json`)), {model: 'opus', hooks: {Stop: [{hooks: [{type: 'command', command: 'beep'}]}]}});
