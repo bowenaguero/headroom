@@ -13,7 +13,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {MOTIONS, activityRows, panelActivity} from './lib/activity.js';
+import {activityRows, panelActivity} from './lib/activity.js';
 import {ActivityStore, claudeFolder} from './lib/activityStore.js';
 import {UsageClient} from './lib/api.js';
 import {loadGeist} from './lib/fonts.js';
@@ -125,15 +125,15 @@ class ProjectRow {
     }
 }
 
-/** One Claude Code session: its mark, folder, state and time. */
+/** One Claude Code session: its mark and folder, then its state and time. */
 class ActivityRow {
     constructor() {
         this.actor = box(false, {style_class: 'headroom-activity-row', x_expand: true});
         this._icon = new ActivityIcon();
-        this._name = new St.Label({style_class: 'headroom-activity-name', y_align: Clutter.ActorAlign.CENTER});
+        this._name = new St.Label({style_class: 'headroom-activity-name', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         this._name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this._state = label('', 'headroom-activity-state');
-        this._time = label('', 'headroom-section-meta', {x_align: Clutter.ActorAlign.END, x_expand: true});
+        this._time = label('', 'headroom-activity-time');
         for (const child of [this._icon, this._name, this._state, this._time])
             this.actor.add_child(child);
     }
@@ -143,6 +143,7 @@ class ActivityRow {
         this._name.text = name;
         this._state.text = state;
         this._time.text = time;
+        this._time.visible = Boolean(time);
         this.actor.style_class = `headroom-activity-row headroom-activity-${kind}`;
     }
 }
@@ -289,6 +290,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._panelActivityLabel = label('', 'headroom-panel-activity-label');
         this._panelActivity.add_child(this._panelActivityIcon);
         this._panelActivity.add_child(this._panelActivityLabel);
+        this._panelActivityTime = label('', 'headroom-panel-activity-time');
+        this._panelActivity.add_child(this._panelActivityTime);
         this._panelActivity.add_child(new St.Widget({style_class: 'headroom-panel-divider', y_align: Clutter.ActorAlign.CENTER}));
         panelBox.add_child(this._panelActivity);
 
@@ -485,6 +488,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         card.add_child(this._details);
 
         this._buildLocal(card);
+        this._buildActivityOffer(card);
 
         // Footer
         const footer = box(false, {style_class: 'headroom-footer'});
@@ -502,24 +506,10 @@ class HeadroomIndicator extends PanelMenu.Button {
         card.add_child(footer);
     }
 
-    /** Open Claude Code sessions, or an offer to show them. */
+    /** Open Claude Code sessions. */
     _buildActivity(card) {
         this._activity = box(true, {style_class: 'headroom-details', visible: false});
-        const head = box(false, {style_class: 'headroom-section-head'});
-        head.add_child(label('Right now', 'headroom-section-title'));
-        head.add_child(new St.Widget({x_expand: true}));
-        const picker = box(false, {style_class: 'headroom-segmented'});
-        this._motionButtons = new Map();
-        for (const [value, text] of MOTIONS) {
-            const icon = new ActivityIcon();
-            icon.set('working', value);
-            const button = new St.Button({style_class: 'headroom-segment', child: icon, accessible_name: `${text} animation`, can_focus: true});
-            button.connect('clicked', () => this._settings.set_string('activity-motion', value));
-            picker.add_child(button);
-            this._motionButtons.set(value, button);
-        }
-        head.add_child(picker);
-        this._activity.add_child(head);
+        this._activity.add_child(label('Right now', 'headroom-section-title'));
         this._activityRows = [];
         for (let i = 0; i < ACTIVITY_ROWS; i++) {
             const row = new ActivityRow();
@@ -529,9 +519,15 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._activityNote = label('', 'headroom-empty');
         this._activity.add_child(this._activityNote);
         card.add_child(this._activity);
+    }
 
+    /** One line at the end of the menu, until activity is on or it is closed. */
+    _buildActivityOffer(card) {
         this._activityOffer = box(false, {style_class: 'headroom-details headroom-activity-offer', visible: false});
-        this._activityOffer.add_child(label('See what Claude is doing here', 'headroom-empty', {x_expand: true}));
+        const text = box(true, {x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        text.add_child(label('See what Claude is doing', 'headroom-activity-offer-title'));
+        text.add_child(label('Adds hooks to Claude Code’s settings', 'headroom-section-meta'));
+        this._activityOffer.add_child(text);
         const on = new St.Button({style_class: 'headroom-link', label: 'Turn on', can_focus: true});
         on.connect('clicked', () => this._settings.set_boolean('activity-enabled', true));
         this._activityOffer.add_child(on);
@@ -985,18 +981,18 @@ class HeadroomIndicator extends PanelMenu.Button {
         const top = panelActivity(rows, now, activitySeenAt);
         this._panelActivity.visible = Boolean(top);
         if (top) {
-            const timer = top.kind === 'working' && top.time ? ` ${top.time}` : '';
+            const labels = this._settings.get_boolean('activity-labels');
             this._panelActivityIcon.set(top.kind, motion);
-            this._panelActivityLabel.visible = this._settings.get_boolean('activity-labels');
-            this._panelActivityLabel.text = `${top.label}${timer}`;
+            this._panelActivityLabel.visible = labels;
+            this._panelActivityLabel.text = top.label;
+            this._panelActivityTime.visible = labels && top.kind === 'working' && Boolean(top.time);
+            this._panelActivityTime.text = top.time;
             this._panelActivity.style_class = `headroom-panel-activity headroom-activity-${top.kind}`;
         }
 
         this._activity.visible = enabled;
         this._activityOffer.visible = !enabled && this._settings.get_boolean('activity-offer');
         if (enabled) {
-            for (const [value, button] of this._motionButtons)
-                button.style_class = `headroom-segment headroom-segment-${value === motion ? 'active' : 'idle'}`;
             this._activityRows.forEach((row, i) => {
                 row.actor.visible = i < rows.length;
                 if (rows[i])
@@ -1004,7 +1000,7 @@ class HeadroomIndicator extends PanelMenu.Button {
             });
             const more = rows.length - ACTIVITY_ROWS;
             this._activityNote.visible = !rows.length || more > 0;
-            this._activityNote.text = rows.length ? `and ${more} more` : 'No Claude Code sessions yet. Open ones appear when they next do something';
+            this._activityNote.text = rows.length ? `and ${more} more` : 'Sessions appear when Claude next does something';
         }
 
         // Timers only need to move while one is on show.

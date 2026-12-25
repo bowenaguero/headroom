@@ -9,7 +9,7 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {PACKAGE_VERSION} from 'resource:///org/gnome/Shell/Extensions/js/misc/config.js';
 
-import {MOTIONS} from './lib/activity.js';
+import {MOTIONS, MOTION_SECONDS, motionFrame} from './lib/activity.js';
 import {panelLimitOptions} from './lib/panel.js';
 import {applyGeist} from './lib/prefsStyle.js';
 import {isAvailable as secretAvailable, lookupSessionKey, storeSessionKey} from './lib/secret.js';
@@ -55,6 +55,67 @@ function comboRow(settings, key, choices, title, subtitle = '') {
 function switchRow(settings, key, title, subtitle = '') {
     const row = new Adw.SwitchRow({title, subtitle});
     settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+    return row;
+}
+
+/**
+ * An activity animation, playing while it is in view.
+ *
+ * @param {string} motion `activity-motion` value
+ * @returns {Gtk.DrawingArea}
+ */
+function motionPreview(motion) {
+    const area = new Gtk.DrawingArea({content_width: 16, content_height: 16, valign: Gtk.Align.CENTER});
+    let phase = 0.12;
+    area.set_draw_func((widget, cr, size) => {
+        const {red, green, blue, alpha} = widget.get_color();
+        cr.setLineCap(1); // CAIRO_LINE_CAP_ROUND
+        for (const s of motionFrame(motion, phase)) {
+            cr.setSourceRGBA(red, green, blue, alpha * s.alpha);
+            cr.setLineWidth(s.width * size);
+            cr.moveTo(s.x1 * size, s.y1 * size);
+            cr.lineTo(s.x2 * size, s.y2 * size);
+            cr.stroke();
+        }
+        cr.$dispose();
+    });
+    area.add_tick_callback((widget, clock) => {
+        if (widget.get_settings().gtk_enable_animations) {
+            phase = clock.get_frame_time() / 1e6 / MOTION_SECONDS[motion] % 1;
+            widget.queue_draw();
+        }
+        return GLib.SOURCE_CONTINUE;
+    });
+    return area;
+}
+
+/** Picks the animation. Each choice plays next to its name, which alone says little. */
+function motionRow(settings) {
+    const row = comboRow(settings, 'activity-motion', MOTIONS, 'Animation');
+    const factory = inList => {
+        const f = new Gtk.SignalListItemFactory();
+        f.connect('bind', (_f, item) => {
+            // The closed row holds only the chosen item, so positions don't match.
+            const [value, name] = MOTIONS.find(([, label]) => label === item.item.string);
+            const child = new Gtk.Box({spacing: 8});
+            child.append(motionPreview(value));
+            child.append(new Gtk.Label({label: name, xalign: 0, hexpand: inList}));
+            if (inList) {
+                const check = new Gtk.Image({icon_name: 'object-select-symbolic', opacity: item.position === row.selected ? 1 : 0});
+                child.append(check);
+                child.connect('map', () => {
+                    check.opacity = item.position === row.selected ? 1 : 0;
+                });
+            }
+            item.child = child;
+        });
+        f.connect('unbind', (_f, item) => {
+            item.child = null;
+        });
+        return f;
+    };
+    row.factory = factory(false);
+    row.list_factory = factory(true);
     return row;
 }
 
@@ -198,13 +259,13 @@ export default class HeadroomPreferences extends ExtensionPreferences {
     _activityGroup(settings) {
         const group = new Adw.PreferencesGroup({
             title: 'Claude activity',
-            description: 'Shows when Claude Code is working, done, or needs you. Turning it on adds hooks to Claude Code’s settings ' +
-                'that note each session’s state on this computer, never your prompts or code. Turning it off removes them.',
+            description: 'See when Claude Code is working, done or needs you. This adds hooks to Claude Code’s settings that ' +
+                'note each session’s state on this computer, never your prompts or code. Turning it off removes them.',
         });
         group.add(switchRow(settings, 'activity-enabled', 'Show Claude activity'));
         const labels = switchRow(settings, 'activity-labels', 'Label and timer',
-            'Such as “Editing 1m 12s”, next to the animation in the top bar');
-        const motion = comboRow(settings, 'activity-motion', MOTIONS, 'Animation');
+            'Show “Editing 1m 12s” in the top bar, not only the animation');
+        const motion = motionRow(settings);
         for (const row of [labels, motion]) {
             settings.bind('activity-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
             group.add(row);

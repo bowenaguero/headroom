@@ -69,7 +69,8 @@
 .headroom-panel-label.headroom-high { color: #ff9300; }
 .headroom-panel-label.headroom-critical { color: #ff565f; }
 
-.headroom-light .headroom-panel-tag { color: rgba(0, 0, 0, 0.7); }
+.headroom-light .headroom-panel-tag,
+.headroom-light .headroom-panel-activity-time { color: rgba(0, 0, 0, 0.7); }
 .headroom-light .headroom-panel-ring.headroom-warn,
 .headroom-light .headroom-panel-ring.headroom-high { -headroom-fill-color: #aa4d00; }
 .headroom-light .headroom-panel-ring.headroom-critical { -headroom-fill-color: #d8001b; }
@@ -77,8 +78,8 @@
 .headroom-light .headroom-panel-label.headroom-high { color: #aa4d00; }
 .headroom-light .headroom-panel-label.headroom-critical { color: #d8001b; }
 
-/* What Claude is doing. The label is quieter than the percentage. Blue means
-   it needs you, since amber already means running low. */
+/* What Claude is doing. The time is quieter than the label, since it changes
+   every second. Blue means it needs you, as amber already means running low. */
 .headroom-panel-activity { spacing: 6px; }
 
 .headroom-activity-icon {
@@ -86,9 +87,12 @@
   height: 16px;
 }
 
-.headroom-panel-activity-label {
+.headroom-panel-activity-label { font-weight: 500; }
+
+.headroom-panel-activity-time {
   font-weight: 500;
   font-feature-settings: "tnum";
+  color: rgba(255, 255, 255, 0.7);
 }
 
 .headroom-panel-divider {
@@ -429,23 +433,29 @@
 .headroom-activity-row { spacing: 8px; }
 
 .headroom-activity-name {
-  max-width: 150px;
-  font-size: 0.93em;
-}
-
-.headroom-activity-state {
   font-size: 0.93em;
   color: #a0a0a0;
 }
 
-.headroom-activity-idle .headroom-activity-icon { color: #a0a0a0; }
+.headroom-activity-state { font-size: 0.93em; }
+
+.headroom-activity-time {
+  font-size: 0.86em;
+  font-feature-settings: "tnum";
+  color: #a0a0a0;
+}
+
+.headroom-activity-idle .headroom-activity-icon,
+.headroom-activity-idle .headroom-activity-state { color: #a0a0a0; }
 .headroom-activity-attention .headroom-activity-icon,
 .headroom-activity-attention .headroom-activity-state { color: #52a8ff; }
 
 .headroom-activity-offer {
   spacing: 4px;
-  padding: 8px 8px 8px 16px;
+  padding: 12px 8px 12px 16px;
 }
+
+.headroom-activity-offer-title { font-size: 0.93em; }
 
 /* Claude Code usage from local logs */
 
@@ -596,8 +606,10 @@
 .headroom-light .headroom-hero-headline.headroom-critical,
 .headroom-light .headroom-limit-value.headroom-critical { color: #d8001b; }
 
-.headroom-light .headroom-activity-state,
-.headroom-light .headroom-activity-idle .headroom-activity-icon { color: #4d4d4d; }
+.headroom-light .headroom-activity-name,
+.headroom-light .headroom-activity-time,
+.headroom-light .headroom-activity-idle .headroom-activity-icon,
+.headroom-light .headroom-activity-idle .headroom-activity-state { color: #4d4d4d; }
 .headroom-light .headroom-activity-attention .headroom-activity-icon,
 .headroom-light .headroom-activity-attention .headroom-activity-state { color: #0068d6; }
 

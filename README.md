@@ -120,7 +120,7 @@ Reads your usage straight from Anthropic, over HTTPS. No telemetry, no analytics
 <td colspan="2" valign="top">
 
 **What Claude is doing**<br>
-Next to the ring, see when Claude Code is thinking, editing, running a command or compacting, and for how long, like *Editing 1m 12s*. It turns blue when Claude needs permission or has a question, and tells you when it's done or has hit a limit. The menu lists every open session and lets you pick the animation. Off until you turn it on.
+Next to the ring, see when Claude Code is thinking, editing, running a command or compacting, and for how long, like *Editing 1m 12s*. It turns blue when Claude needs permission or has a question, and tells you when it's done or has hit a limit. The menu lists every open session. Off until you turn it on.
 
 </td>
 </tr>
@@ -250,7 +250,7 @@ Settings are split into three pages: **General** (top bar, menu, shortcuts and u
 | Open the menu | Off | A keyboard shortcut, such as Super+U, that opens Headroom's menu |
 | Show Claude activity | Off | Show what Claude Code is doing (see below) |
 | Label and timer | On | Show the activity's name and time in the top bar, not only the animation |
-| Animation | Orbit | Orbit, Burst or Wave, also a switch in the menu |
+| Animation | Orbit | Orbit, Burst or Wave |
 | Claude Code usage | On | Show Claude Code tokens and estimated cost from the logs on this computer |
 | Claude Code period | Today | Count Claude Code usage for today or the last 7 days (also a switch in the menu) |
 

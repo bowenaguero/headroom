@@ -236,12 +236,13 @@ const swing = t => (1 - Math.cos(2 * Math.PI * t)) / 2;
  */
 export function motionFrame(motion, t) {
     if (motion === 'burst') {
-        // Four lines through the center, growing one after another.
-        return [0, 1, 2, 3].map(i => {
+        // Eight rays, growing one after another. They leave the center open,
+        // since they would run into a blob there at this size.
+        return [0, 1, 2, 3, 4, 5, 6, 7].map(i => {
             const a = i * Math.PI / 4;
-            const r = 0.16 + 0.26 * swing(t + i / 4);
-            const [dx, dy] = [r * Math.sin(a), r * Math.cos(a)];
-            return {x1: 0.5 - dx, y1: 0.5 - dy, x2: 0.5 + dx, y2: 0.5 + dy, width: 0.11, alpha: 1};
+            const [x, y] = [Math.sin(a), -Math.cos(a)];
+            const r = 0.24 + 0.2 * swing(t - i / 8);
+            return {x1: 0.5 + 0.17 * x, y1: 0.5 + 0.17 * y, x2: 0.5 + r * x, y2: 0.5 + r * y, width: 0.1, alpha: 1};
         });
     }
     if (motion === 'wave') {
@@ -272,11 +273,11 @@ export function stillFrame(kind) {
     case 'attention':
         return [line(0.5, 0.5, 0.5, 0.5, 0.56)];
     case 'stopped':
-        return [line(0.5, 0.2, 0.5, 0.55, 0.14), line(0.5, 0.81, 0.5, 0.81, 0.15)];
+        return [line(0.5, 0.18, 0.5, 0.54, 0.18), line(0.5, 0.83, 0.5, 0.83, 0.19)];
     case 'done':
         return [line(0.2, 0.53, 0.41, 0.73, 0.12), line(0.41, 0.73, 0.8, 0.29, 0.12)];
     default:
-        return [line(0.5, 0.5, 0.5, 0.5, 0.2)];
+        return [line(0.5, 0.5, 0.5, 0.5, 0.28)];
     }
 }
 
