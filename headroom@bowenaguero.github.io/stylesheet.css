@@ -20,6 +20,7 @@
  *   gray-900           #a0a0a0   #4d4d4d   secondary text
  *   gray-1000          #ededed   #171717   primary text, fills
  *   blue-700           #006efe   #006bff   focus, on pace
+ *   blue-900           #52a8ff   #0068d6   Claude needs you
  *   green-700          #00ac3a   #28a948   plenty left
  *   amber-100          #2a1700   #fff6de   note background
  *   amber-400          #5b3000   #ffdc73   note border
@@ -75,6 +76,34 @@
 .headroom-light .headroom-panel-label.headroom-warn,
 .headroom-light .headroom-panel-label.headroom-high { color: #aa4d00; }
 .headroom-light .headroom-panel-label.headroom-critical { color: #d8001b; }
+
+/* What Claude is doing. The label is quieter than the percentage. Blue means
+   it needs you, since amber already means running low. */
+.headroom-panel-activity { spacing: 6px; }
+
+.headroom-activity-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.headroom-panel-activity-label {
+  font-weight: 500;
+  font-feature-settings: "tnum";
+}
+
+.headroom-panel-divider {
+  width: 1px;
+  height: 14px;
+  margin: 0 2px;
+  background-color: rgba(255, 255, 255, 0.3);
+}
+
+.headroom-panel-activity.headroom-activity-attention .headroom-activity-icon,
+.headroom-panel-activity.headroom-activity-attention .headroom-panel-activity-label { color: #52a8ff; }
+
+.headroom-light .headroom-panel-divider { background-color: rgba(0, 0, 0, 0.3); }
+.headroom-light .headroom-panel-activity.headroom-activity-attention .headroom-activity-icon,
+.headroom-light .headroom-panel-activity.headroom-activity-attention .headroom-panel-activity-label { color: #0068d6; }
 
 /* ---- Menu ------------------------------------------------------------- */
 
@@ -395,6 +424,29 @@
 .headroom-meter-gap { background-color: #000000; }
 .headroom-meter-tick { background-color: #ededed; }
 
+/* Open Claude Code sessions */
+
+.headroom-activity-row { spacing: 8px; }
+
+.headroom-activity-name {
+  max-width: 150px;
+  font-size: 0.93em;
+}
+
+.headroom-activity-state {
+  font-size: 0.93em;
+  color: #a0a0a0;
+}
+
+.headroom-activity-idle .headroom-activity-icon { color: #a0a0a0; }
+.headroom-activity-attention .headroom-activity-icon,
+.headroom-activity-attention .headroom-activity-state { color: #52a8ff; }
+
+.headroom-activity-offer {
+  spacing: 4px;
+  padding: 8px 8px 8px 16px;
+}
+
 /* Claude Code usage from local logs */
 
 .headroom-segmented {
@@ -543,6 +595,11 @@
 .headroom-light .headroom-message-badge.headroom-tone-warn { color: #aa4d00; }
 .headroom-light .headroom-hero-headline.headroom-critical,
 .headroom-light .headroom-limit-value.headroom-critical { color: #d8001b; }
+
+.headroom-light .headroom-activity-state,
+.headroom-light .headroom-activity-idle .headroom-activity-icon { color: #4d4d4d; }
+.headroom-light .headroom-activity-attention .headroom-activity-icon,
+.headroom-light .headroom-activity-attention .headroom-activity-state { color: #0068d6; }
 
 .headroom-light .headroom-pace-cool { background-color: #28a948; }
 .headroom-light .headroom-pace-steady { background-color: #006bff; }

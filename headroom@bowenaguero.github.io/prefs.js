@@ -9,6 +9,7 @@ import Gtk from 'gi://Gtk';
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 import {PACKAGE_VERSION} from 'resource:///org/gnome/Shell/Extensions/js/misc/config.js';
 
+import {MOTIONS} from './lib/activity.js';
 import {panelLimitOptions} from './lib/panel.js';
 import {applyGeist} from './lib/prefsStyle.js';
 import {isAvailable as secretAvailable, lookupSessionKey, storeSessionKey} from './lib/secret.js';
@@ -155,6 +156,7 @@ export default class HeadroomPreferences extends ExtensionPreferences {
             icon_name: 'preferences-system-symbolic',
         });
         general.add(this._topBarGroup(settings));
+        general.add(this._activityGroup(settings));
         general.add(this._menuGroup(settings));
         general.add(this._shortcutGroup(window, settings));
         general.add(this._aboutGroup(window));
@@ -190,6 +192,23 @@ export default class HeadroomPreferences extends ExtensionPreferences {
             'Count down from 100% instead of up from 0%'));
         group.add(switchRow(settings, 'color-indicator', 'Warning colors',
             'Turn amber, orange and red from 75%, here and in the menu'));
+        return group;
+    }
+
+    _activityGroup(settings) {
+        const group = new Adw.PreferencesGroup({
+            title: 'Claude activity',
+            description: 'Shows when Claude Code is working, done, or needs you. Turning it on adds hooks to Claude Code’s settings ' +
+                'that note each session’s state on this computer, never your prompts or code. Turning it off removes them.',
+        });
+        group.add(switchRow(settings, 'activity-enabled', 'Show Claude activity'));
+        const labels = switchRow(settings, 'activity-labels', 'Label and timer',
+            'Such as “Editing 1m 12s”, next to the animation in the top bar');
+        const motion = comboRow(settings, 'activity-motion', MOTIONS, 'Animation');
+        for (const row of [labels, motion]) {
+            settings.bind('activity-enabled', row, 'sensitive', Gio.SettingsBindFlags.GET);
+            group.add(row);
+        }
         return group;
     }
 

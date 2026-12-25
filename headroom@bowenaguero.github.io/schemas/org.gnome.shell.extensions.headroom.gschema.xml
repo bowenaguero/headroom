@@ -103,5 +103,32 @@
       <summary>Period shown for Claude Code usage</summary>
       <description>today, or week for the last seven days.</description>
     </key>
+    <key name="activity-enabled" type="b">
+      <default>false</default>
+      <summary>Show what Claude Code is doing</summary>
+      <description>Adds hooks to Claude Code's settings that note what each session is doing in a file on this computer. Turning it off removes them.</description>
+    </key>
+    <key name="activity-labels" type="b">
+      <default>true</default>
+      <summary>Show the activity's name and time in the top bar</summary>
+    </key>
+    <key name="activity-motion" type="s">
+      <choices>
+        <choice value="orbit"/>
+        <choice value="burst"/>
+        <choice value="wave"/>
+      </choices>
+      <default>'orbit'</default>
+      <summary>Animation shown while Claude works</summary>
+    </key>
+    <key name="activity-offer" type="b">
+      <default>true</default>
+      <summary>Offer to show activity in the menu while it is off</summary>
+    </key>
+    <key name="activity-folder" type="s">
+      <default>''</default>
+      <summary>Claude Code folder the hooks were added to</summary>
+      <description>Set by Headroom, so it can remove them again.</description>
+    </key>
   </schema>
 </schemalist>

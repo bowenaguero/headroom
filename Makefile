@@ -7,7 +7,7 @@ INSTALL_DIR := $(HOME)/.local/share/gnome-shell/extensions/$(UUID)
 # Zip timestamps come from the last commit, so the same commit always packs to
 # the same bytes. Override SOURCE_DATE_EPOCH to pin another time.
 SOURCE_DATE_EPOCH ?= $(shell git log -1 --format=%ct 2>/dev/null || date +%s)
-FILES := metadata.json extension.js prefs.js stylesheet.css $(wildcard $(SRC)/lib/*.js) $(wildcard $(SRC)/schemas/*.gschema.xml) $(wildcard $(SRC)/fonts/*)
+FILES := metadata.json extension.js prefs.js stylesheet.css $(wildcard $(SRC)/lib/*.js) $(wildcard $(SRC)/schemas/*.gschema.xml) $(wildcard $(SRC)/hooks/*.sh) $(wildcard $(SRC)/fonts/*)
 
 .PHONY: all schemas test lint validate check pack install link uninstall clean
 
@@ -23,6 +23,8 @@ test:
 	gjs -m tests/localLogs.test.js
 	gjs -m tests/polling.test.js
 	gjs -m tests/api.test.js
+	gjs -m tests/activity.test.js
+	gjs -m tests/activityStore.test.js
 	gjs -m tests/panel.test.js
 	gjs -m tests/updates.test.js
 
