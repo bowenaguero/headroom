@@ -33,6 +33,7 @@ ALLOWED_IN_ZIP = [
     r"prefs\.js",
     r"stylesheet\.css",
     r"lib/[\w-]+\.js",
+    r"hooks/[\w-]+\.sh",
     r"schemas/[\w.-]+\.gschema\.xml",
     r"icons/.+\.(svg|png)",
     r"fonts/[\w-]+\.ttf",

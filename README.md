@@ -116,6 +116,14 @@ Reads your usage straight from Anthropic, over HTTPS. No telemetry, no analytics
 
 </td>
 </tr>
+<tr>
+<td colspan="2" valign="top">
+
+**What Claude is doing**<br>
+Next to the ring, see when Claude Code is thinking, editing, running a command or compacting, and for how long, like *Editing 1m 12s*. It turns blue when Claude needs permission or has a question, and tells you when it's done or has hit a limit. The menu lists every open session. Off until you turn it on.
+
+</td>
+</tr>
 </table>
 
 ## Requirements
@@ -240,6 +248,9 @@ Settings are split into three pages: **General** (top bar, menu, shortcuts and u
 | Scroll to switch limits | On | Scroll over the indicator to change the top bar limit |
 | Middle-click to refresh | On | Middle-click the indicator to check your usage now |
 | Open the menu | Off | A keyboard shortcut, such as Super+U, that opens Headroom's menu |
+| Show Claude activity | Off | Show what Claude Code is doing (see below) |
+| Label and timer | On | Show the activity's name and time in the top bar, not only the animation |
+| Animation | Orbit | Orbit, Burst or Wave |
 | Claude Code usage | On | Show Claude Code tokens and estimated cost from the logs on this computer |
 | Claude Code period | Today | Count Claude Code usage for today or the last 7 days (also a switch in the menu) |
 
@@ -261,6 +272,22 @@ Settings are split into three pages: **General** (top bar, menu, shortcuts and u
 It never checks more than once a minute or waits more than an hour. Usage that keeps moving while you're away, such as a coding agent running on its own, still counts as activity. Opening the menu refreshes a reading older than the normal pace.
 
 Failed checks back off whether or not it's on: network errors retry after a minute, doubling up to 15 minutes, and recheck as soon as the network comes back. When Claude rate limits Headroom, it waits as long as Claude asks, or backs off from 5 minutes. While the screen is locked GNOME turns extensions off, so nothing is checked; Headroom checks again when you unlock, and shortly after the computer wakes from sleep.
+
+</details>
+
+<details>
+<summary><b>How Claude activity works</b></summary>
+
+<br>
+
+Turning on **Show Claude activity** adds [hooks](https://code.claude.com/docs/en/hooks) to `settings.json` in your Claude Code folder. Claude Code then runs a small script at each step, which notes the session's state in a file that Headroom watches.
+
+- Your own hooks and settings are kept, and a copy of the file from before the change is saved next to it as `settings.json.headroom-backup`.
+- Turning it off takes only Headroom's hooks out again. Do that before you uninstall Headroom. If you forget, the hooks are harmless, and you can delete the entries that mention `headroom`.
+- Hooks are read when a session starts or its settings change, so a session that's already open appears when it next does something.
+- After you approve a long command, *Needs permission* stays until the command finishes, because Claude Code doesn't report the approval itself.
+- Versions of Claude Code before 2.1.335 don't report interruptions. If you stop one of those while it's thinking, Headroom shows it as working for up to 15 minutes, or until your next prompt.
+- It covers Claude Code on this computer, not claude.ai chats.
 
 </details>
 
@@ -288,6 +315,7 @@ gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom toggle-
 - It connects to GitHub only when you press **Check for updates** or **Update** in the preferences. Nothing about you or your usage is sent.
 - There is no telemetry, no analytics, and no other network traffic.
 - Claude Code usage is read from the session logs in the Claude Code folder (`projects/`), in place, and only token counts, model names, times and project folder names are kept, in memory. Prompts, replies and code are skipped and never stored or sent. Turn it off under **Usage by project and model**.
+- With **Show Claude activity** on, the session ID, folder, last event, tool name, process ID and times of each open Claude Code session are kept in `~/.local/share/headroom/activity`, and deleted when the session ends. Prompts, commands, file contents and replies are never saved.
 - Usage history (percentages and times only) is kept in `~/.cache/headroom/history.json` and never leaves your computer. Delete the file to clear it.
 - Your session key stays in your keyring. Your Claude Code token is read from disk when needed and never copied anywhere.
 
@@ -433,7 +461,11 @@ CI runs all of these on every pull request, then boots a real headless GNOME She
 headroom@bowenaguero.github.io/
 ├── extension.js      top bar indicator and menu
 ├── prefs.js          preferences window (libadwaita)
+├── hooks/
+│   └── activity.sh   run by Claude Code's hooks to note what a session is doing
 ├── lib/
+│   ├── activity.js   Claude Code's states, animations and hook settings, no GNOME imports
+│   ├── activityStore.js  watches session files and edits Claude Code's settings
 │   ├── api.js        fetching usage over HTTP
 │   ├── fonts.js      loads the bundled Geist font
 │   ├── panel.js      which limit the top bar shows, no GNOME imports

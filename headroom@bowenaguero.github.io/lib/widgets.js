@@ -5,8 +5,11 @@
 // Colors come from the stylesheet so they follow the shell theme.
 
 import Clutter from 'gi://Clutter';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
+
+import {MOTION_SECONDS, motionFrame, stillFrame} from './activity.js';
 
 export const EASE_MS = 520;
 const EASE_MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
@@ -154,6 +157,85 @@ export const Ring = GObject.registerClass({
             line(marker, TICK_WIDTH);
         }
 
+        cr.$dispose();
+    }
+});
+
+const FRAME_MS = 50;
+
+/**
+ * Shows what Claude is doing: an animation while it works, and a still mark
+ * for the other states. It stands still while GNOME's animations are off, and
+ * costs nothing while it is out of sight.
+ */
+export const ActivityIcon = GObject.registerClass({
+    GTypeName: 'HeadroomActivityIcon',
+}, class ActivityIcon extends St.DrawingArea {
+    _init(params = {}) {
+        super._init({style_class: 'headroom-activity-icon', y_align: Clutter.ActorAlign.CENTER, ...params});
+        this._kind = 'idle';
+        this._motion = 'orbit';
+        this._frameId = 0;
+        this._stSettings = St.Settings.get();
+        this._stSettings.connectObject('notify::enable-animations', () => this._sync(), this);
+        this.connect('notify::mapped', () => this._sync());
+        this.connect('destroy', () => this._stop());
+    }
+
+    /**
+     * @param {string} kind from describe in activity.js
+     * @param {string} motion `activity-motion` value
+     */
+    set(kind, motion) {
+        if (kind === this._kind && motion === this._motion)
+            return;
+        this._kind = kind;
+        this._motion = motion;
+        this._sync();
+        this.queue_repaint();
+    }
+
+    _sync() {
+        const moving = this._kind === 'working' && this.mapped && this._stSettings.enable_animations;
+        if (!moving) {
+            this._stop();
+        } else if (!this._frameId) {
+            this._frameId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, FRAME_MS, () => {
+                this.queue_repaint();
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
+    }
+
+    _stop() {
+        if (this._frameId)
+            GLib.source_remove(this._frameId);
+        this._frameId = 0;
+    }
+
+    vfunc_style_changed() {
+        super.vfunc_style_changed();
+        this.queue_repaint();
+    }
+
+    vfunc_repaint() {
+        const cr = this.get_context();
+        const [w, h] = this.get_surface_size();
+        const size = Math.min(w, h);
+        const [left, top] = [(w - size) / 2, (h - size) / 2];
+        const fg = this.get_theme_node().get_foreground_color();
+        const seconds = GLib.get_monotonic_time() / 1e6;
+        const strokes = this._kind === 'working'
+            ? motionFrame(this._motion, this._frameId ? seconds / MOTION_SECONDS[this._motion] % 1 : 0.12)
+            : stillFrame(this._kind);
+        cr.setLineCap(1); // CAIRO_LINE_CAP_ROUND
+        for (const s of strokes) {
+            setSource(cr, fg, s.alpha);
+            cr.setLineWidth(s.width * size);
+            cr.moveTo(left + s.x1 * size, top + s.y1 * size);
+            cr.lineTo(left + s.x2 * size, top + s.y2 * size);
+            cr.stroke();
+        }
         cr.$dispose();
     }
 });
