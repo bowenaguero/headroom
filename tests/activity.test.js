@@ -39,8 +39,8 @@ const state = (event, extra) => {
 };
 
 test('parseSession reads a session file', () => {
-    const s = parseSession('{"v":1,"event":"PreToolUse","tool":"Edit","detail":"","session":"a-1","cwd":"/x/\\"q\\"","pid":7,"started":1,"at":2}');
-    eq(s, {id: 'a-1', event: 'PreToolUse', tool: 'Edit', detail: '', cwd: '/x/"q"', pid: 7, started: 1, at: 2});
+    const s = parseSession('{"v":1,"event":"PreToolUse","tool":"Edit","detail":"","session":"a-1","cwd":"/x/\\"q\\"","log":"/l.jsonl","pid":7,"started":1,"at":2}');
+    eq(s, {id: 'a-1', event: 'PreToolUse', tool: 'Edit', detail: '', cwd: '/x/"q"', pid: 7, started: 1, at: 2, log: '/l.jsonl'});
 });
 
 test('parseSession rejects anything else', () => {

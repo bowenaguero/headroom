@@ -26,6 +26,9 @@ test:
 	gjs -m tests/activity.test.js
 	gjs -m tests/activityStore.test.js
 	gjs -m tests/panel.test.js
+	gjs -m tests/context.test.js
+	gjs -m tests/status.test.js
+	gjs -m tests/windows.test.js
 	gjs -m tests/updates.test.js
 
 lint:

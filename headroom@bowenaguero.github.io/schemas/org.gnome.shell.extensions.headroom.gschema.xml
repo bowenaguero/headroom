@@ -51,6 +51,16 @@
       <summary>Which limit the top bar shows</summary>
       <description>auto shows the session, or the weekly limit when there is no session. Otherwise session, weekly, or model:&lt;name&gt; for a per-model weekly limit such as model:opus. Scrolling over the indicator changes it. A limit that is not reported falls back to auto.</description>
     </key>
+    <key name="panel-week-ring" type="b">
+      <default>false</default>
+      <summary>Show the week inside the session's ring</summary>
+      <description>Draws the weekly limit as a second ring while the top bar shows the session.</description>
+    </key>
+    <key name="status-check" type="b">
+      <default>true</default>
+      <summary>Show problems with Claude Code</summary>
+      <description>Reads Claude's public status page, status.claude.com, along with the usual checks.</description>
+    </key>
     <key name="scroll-to-switch" type="b">
       <default>true</default>
       <summary>Scroll over the indicator to switch the limit it shows</summary>

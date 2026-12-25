@@ -13,9 +13,10 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {activityRows, panelActivity} from './lib/activity.js';
+import {activityRows, folderName, panelActivity} from './lib/activity.js';
 import {ActivityStore, claudeFolder} from './lib/activityStore.js';
 import {UsageClient} from './lib/api.js';
+import {contextNote} from './lib/context.js';
 import {loadGeist} from './lib/fonts.js';
 import {accumulateScroll, cycleChoice, panelChoices, resolvePanelChoice} from './lib/panel.js';
 import {emptyHistory, formatRate, recordSample, samplesFor, sparklineSegments, windowRate} from './lib/history.js';
@@ -29,6 +30,7 @@ import {
     crossedThresholds, dailyBudget, elapsedFraction, forecast, formatAgo, formatCountdown,
     formatMoney, formatMoneyCompact, formatSpendRate, monthHours, monthlyWindow, primaryWindow, severity, shouldNotifyReset,
 } from './lib/usage.js';
+import {sessionWindow} from './lib/windows.js';
 import {ActivityIcon, IconButton, Meter, Ring, Sparkline} from './lib/widgets.js';
 
 const SESSION_HOURS = 5;
@@ -40,6 +42,13 @@ const GAP_INTERVALS = 3;
 // After the user comes back, wait this long before a catch-up check, so
 // waking the screen does not compete with everything else waking up.
 const RETURN_DELAY_SECONDS = 5;
+const STATUS_PAGE = 'https://status.claude.com';
+// Claude's status is read along with the usual checks, but no more often than
+// this, or sooner when there is a reason to ask. A reading too old to trust is
+// dropped.
+const STATUS_SECONDS = 5 * 60;
+const STATUS_SOON_SECONDS = 60;
+const STATUS_STALE_SECONDS = 60 * 60;
 const USAGE_PAGE = 'https://claude.ai/settings/usage';
 // Claude Code usage: how many projects to list, the width of their bars, and
 // how stale the numbers may get before opening the menu reads the logs again.
@@ -54,7 +63,7 @@ const ACTIVITY_TICK_SECONDS = 1;
 const ACTIVITY_CHECK_SECONDS = 15;
 const MENU_SHORTCUT_KEY = 'toggle-menu-shortcut';
 
-const SEVERITY_CLASSES = ['ok', 'warn', 'high', 'critical'].map(s => `headroom-${s}`);
+const SEVERITIES = ['ok', 'warn', 'high', 'critical'];
 
 // When the menu was last opened, in seconds. Kept here because locking the
 // screen turns the extension off, and what was seen should stay seen.
@@ -76,11 +85,11 @@ function label(text, styleClass, params = {}) {
     return l;
 }
 
-function setSeverity(actor, percent) {
-    for (const c of SEVERITY_CLASSES)
-        actor.remove_style_class_name(c);
+function setSeverity(actor, percent, prefix = 'headroom-') {
+    for (const s of SEVERITIES)
+        actor.remove_style_class_name(`${prefix}${s}`);
     if (percent !== null && percent !== undefined)
-        actor.add_style_class_name(`headroom-${severity(percent)}`);
+        actor.add_style_class_name(`${prefix}${severity(percent)}`);
 }
 
 /**
@@ -125,26 +134,53 @@ class ProjectRow {
     }
 }
 
-/** One Claude Code session: its mark and folder, then its state and time. */
+/**
+ * One Claude Code session: its mark and folder, then its state and time, with
+ * its context underneath. A button while there is a window to bring forward.
+ */
 class ActivityRow {
-    constructor() {
-        this.actor = box(false, {style_class: 'headroom-activity-row', x_expand: true});
+    constructor(onActivate) {
+        this.actor = new St.Button({x_expand: true});
+        this.actor.connect('clicked', () => onActivate(this._window));
+        const lines = box(true, {x_expand: true});
+        const top = box(false, {style_class: 'headroom-activity-line', x_expand: true});
         this._icon = new ActivityIcon();
         this._name = new St.Label({style_class: 'headroom-activity-name', x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         this._name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this._state = label('', 'headroom-activity-state');
         this._time = label('', 'headroom-activity-time');
         for (const child of [this._icon, this._name, this._state, this._time])
-            this.actor.add_child(child);
+            top.add_child(child);
+        this._note = box(false, {style_class: 'headroom-activity-note'});
+        this._context = label('', 'headroom-activity-context');
+        this._cache = label('', 'headroom-activity-context');
+        this._note.add_child(this._context);
+        this._note.add_child(this._cache);
+        lines.add_child(top);
+        lines.add_child(this._note);
+        this.actor.set_child(lines);
+        this._window = null;
     }
 
-    update({kind, name, label: state, time}, motion) {
+    update({kind, name, label: state, time}, motion, note, window) {
         this._icon.set(kind, motion);
         this._name.text = name;
         this._state.text = state;
         this._time.text = time;
         this._time.visible = Boolean(time);
-        this.actor.style_class = `headroom-activity-row headroom-activity-${kind}`;
+        this._note.visible = Boolean(note.text);
+        this._context.text = note.cache ? `${note.text} ·` : note.text;
+        this._cache.text = note.cache;
+        this._cache.visible = Boolean(note.cache);
+        this._cache.style_class = `headroom-activity-context${note.warn ? ' headroom-activity-warn' : ''}`;
+        this._window = window;
+        this.actor.reactive = Boolean(window);
+        this.actor.can_focus = Boolean(window);
+        this.actor.accessible_name = [name, state, time, note.text, note.cache].filter(Boolean).join(', ');
+        // Not assigned when unchanged, so that hover and focus styles stay put.
+        const style = `headroom-activity-row headroom-activity-${kind}`;
+        if (this._style !== style)
+            this.actor.style_class = this._style = style;
     }
 }
 
@@ -200,6 +236,10 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._activityStore = new ActivityStore(extension.dir.resolve_relative_path('hooks/activity.sh'));
         this._sessions = [];
         this._activityTickId = 0;
+        this._status = null;
+        this._statusAt = 0;
+        this._statusTriedAt = 0;
+        this._statusCancellable = new Gio.Cancellable();
         this._historyLoaded = this._historyStore.load().then(h => {
             this._history = h;
         });
@@ -228,6 +268,11 @@ class HeadroomIndicator extends PanelMenu.Button {
                 else
                     this._localScanner.reset();
                 this._renderLocal();
+            } else if (key === 'status-check') {
+                this._status = null;
+                this._statusTriedAt = 0;
+                this._checkStatus();
+                this._renderStatus();
             } else if (['refresh-interval', 'adaptive-refresh'].includes(key)) {
                 this._replan();
             } else {
@@ -259,6 +304,10 @@ class HeadroomIndicator extends PanelMenu.Button {
                 activitySeenAt = Date.now() / 1000;
             this._renderActivity();
             if (open) {
+                this._checkStatus(STATUS_SOON_SECONDS);
+                // A reply can reach a session's log after its last event.
+                if (this._sessions.length)
+                    this._loadActivity();
                 if (Date.now() - this._localScanner.lastScan > LOCAL_RESCAN_MS)
                     this._scanLocal();
                 // The pace may have slowed while nothing changed; a reading
@@ -297,6 +346,13 @@ class HeadroomIndicator extends PanelMenu.Button {
 
         this._panelTag = label('', 'headroom-panel-tag');
         this._panelLabel = label('', 'headroom-panel-label');
+        this._panelStatus = new St.Icon({
+            icon_name: 'dialog-warning-symbolic',
+            style_class: 'headroom-panel-status',
+            y_align: Clutter.ActorAlign.CENTER,
+            visible: false,
+        });
+        panelBox.add_child(this._panelStatus);
         panelBox.add_child(this._panelRing);
         panelBox.add_child(this._panelTag);
         panelBox.add_child(this._panelLabel);
@@ -380,6 +436,24 @@ class HeadroomIndicator extends PanelMenu.Button {
         prefsButton.connect('clicked', () => this._openPreferences());
         header.add_child(prefsButton);
         card.add_child(header);
+
+        // Shown while Claude's status page reports a problem.
+        this._statusBox = box(false, {style_class: 'headroom-status', visible: false});
+        this._statusBox.add_child(new St.Icon({icon_name: 'dialog-warning-symbolic', style_class: 'headroom-notice-icon', y_align: Clutter.ActorAlign.START}));
+        const statusText = box(true, {x_expand: true, y_align: Clutter.ActorAlign.CENTER});
+        this._statusTitle = label('', 'headroom-status-title');
+        this._statusDetail = label('', 'headroom-section-meta', {x_expand: true});
+        this._statusDetail.clutter_text.line_wrap = true;
+        statusText.add_child(this._statusTitle);
+        statusText.add_child(this._statusDetail);
+        this._statusBox.add_child(statusText);
+        const statusLink = new St.Button({
+            style_class: 'headroom-link', label: 'Details ↗', accessible_name: 'Open Claude’s status page',
+            can_focus: true, y_align: Clutter.ActorAlign.START,
+        });
+        statusLink.connect('clicked', () => this._openPage(STATUS_PAGE));
+        this._statusBox.add_child(statusLink);
+        card.add_child(this._statusBox);
 
         // Shown when the numbers below are an old reading.
         this._notice = box(false, {style_class: 'headroom-notice'});
@@ -498,21 +572,28 @@ class HeadroomIndicator extends PanelMenu.Button {
         footer.add_child(this._footerText);
         footer.add_child(new St.Widget({x_expand: true}));
         const link = new St.Button({style_class: 'headroom-link', label: 'Usage page ↗', accessible_name: 'Open the usage page', can_focus: true});
-        link.connect('clicked', () => {
-            this.menu.close();
-            Gio.AppInfo.launch_default_for_uri_async(USAGE_PAGE, null, null, null);
-        });
+        link.connect('clicked', () => this._openPage(USAGE_PAGE));
         footer.add_child(link);
         card.add_child(footer);
     }
 
+    _openPage(uri) {
+        this.menu.close();
+        Gio.AppInfo.launch_default_for_uri_async(uri, null, null, null);
+    }
+
     /** Open Claude Code sessions. */
     _buildActivity(card) {
-        this._activity = box(true, {style_class: 'headroom-details', visible: false});
+        this._activity = box(true, {style_class: 'headroom-details headroom-activity', visible: false});
         this._activity.add_child(label('Right now', 'headroom-section-title'));
         this._activityRows = [];
         for (let i = 0; i < ACTIVITY_ROWS; i++) {
-            const row = new ActivityRow();
+            const row = new ActivityRow(window => {
+                if (!window)
+                    return;
+                this.menu.close();
+                Main.activateWindow(window);
+            });
             this._activityRows.push(row);
             this._activity.add_child(row.actor);
         }
@@ -689,12 +770,44 @@ class HeadroomIndicator extends PanelMenu.Button {
             const sessions = await this._activityStore.load();
             if (!this._settings)
                 return;
+            // A request that failed may be the first sign of an outage.
+            const failed = s => s.event === 'StopFailure' && s.detail !== 'rate_limit';
+            if (sessions.some(s => failed(s) && !this._sessions.some(o => o.id === s.id && o.at === s.at)))
+                this._checkStatus(STATUS_SOON_SECONDS);
             this._sessions = this._settings.get_boolean('activity-enabled') ? sessions : [];
             this._renderActivity();
         } catch (e) {
             if (!e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
                 console.error(`Headroom: reading Claude activity failed: ${e}`);
         }
+    }
+
+    /**
+     * Reads Claude's status page, unless that was done recently.
+     *
+     * @param {number} [minSeconds] how recently
+     */
+    async _checkStatus(minSeconds = STATUS_SECONDS) {
+        if (!this._settings?.get_boolean('status-check'))
+            return;
+        const now = GLib.get_monotonic_time() / 1e6;
+        if (this._statusTriedAt && now - this._statusTriedAt < minSeconds)
+            return;
+        this._statusTriedAt = now;
+        try {
+            const status = await this._client.fetchStatus(this._statusCancellable);
+            if (!this._settings?.get_boolean('status-check'))
+                return;
+            this._status = status;
+            this._statusAt = now;
+        } catch (e) {
+            if (!this._settings || e?.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                return;
+            // Not being able to ask says nothing about Claude Code.
+            if (now - this._statusAt > STATUS_STALE_SECONDS)
+                this._status = null;
+        }
+        this._renderStatus();
     }
 
     /** Picks the wait before the next check from the last outcome. */
@@ -742,6 +855,7 @@ class HeadroomIndicator extends PanelMenu.Button {
 
     async refresh() {
         this._scanLocal();
+        this._checkStatus();
         this._cancellable?.cancel();
         const cancellable = new Gio.Cancellable();
         this._cancellable = cancellable;
@@ -873,6 +987,17 @@ class HeadroomIndicator extends PanelMenu.Button {
         return hoursAway > 20 ? `${dt.format('%a')} ${time}` : time;
     }
 
+    /** When something began: a time today, or a weekday or date with it. */
+    _formatSince(date) {
+        const dt = GLib.DateTime.new_from_unix_local(Math.floor(date.getTime() / 1000));
+        const h24 = this._interface.get_string('clock-format') === '24h';
+        const time = dt.format(h24 ? '%H:%M' : '%-l:%M %p');
+        const midnight = new Date().setHours(0, 0, 0, 0);
+        if (date.getTime() >= midnight)
+            return time;
+        return `${dt.format(midnight - date.getTime() < 6 * 86400e3 ? '%a' : '%b %-d')} ${time}`;
+    }
+
     /** A reset date such as "Jan 1", with the time unless it is local midnight. */
     _formatResetDate(date) {
         const dt = GLib.DateTime.new_from_unix_local(Math.floor(date.getTime() / 1000));
@@ -904,11 +1029,14 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._panelLabel.text = `${Math.round(shown(panel.percent))}%`;
             this._panelRing.setValue(panel.percent / 100, animate);
             const sev = colors && panel.percent >= 75 ? panel.percent : null;
+            const week = panel.key === 'session' && this._settings.get_boolean('panel-week-ring') ? usage.weekly : null;
+            this._setPanelWeek(week, colors);
             setSeverity(this._panelRing, sev);
             setSeverity(this._panelLabel, sev);
         } else {
             this._panelLabel.text = this._error ? '!' : '';
             this._panelRing.setValue(0, false);
+            this._setPanelWeek(null, colors);
             setSeverity(this._panelRing, null);
             setSeverity(this._panelLabel, null);
         }
@@ -970,6 +1098,38 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._renderLocal();
     }
 
+    /** Draws the week inside the top bar's ring, or takes it out for null. */
+    _setPanelWeek(week, colors) {
+        const ring = this._panelRing;
+        ring.inner = week ? week.percent / 100 : -1;
+        if (week)
+            ring.add_style_class_name('headroom-panel-ring-two');
+        else
+            ring.remove_style_class_name('headroom-panel-ring-two');
+        setSeverity(ring, week && colors && week.percent >= 75 ? week.percent : null, 'headroom-inner-');
+    }
+
+    _renderStatus() {
+        if (!this._settings)
+            return;
+        const status = this._status;
+        this._panelStatus.visible = Boolean(status);
+        this._statusBox.visible = Boolean(status);
+        if (!status)
+            return;
+        this._statusTitle.text = status.title;
+        this._statusDetail.text = [status.detail, status.since ? `since ${this._formatSince(status.since)}` : '']
+            .filter(Boolean).join(' · ');
+        this._statusDetail.visible = Boolean(this._statusDetail.text);
+    }
+
+    /** Open windows, for finding the one a session runs in. */
+    _windows() {
+        return global.get_window_actors().map(a => a.meta_window)
+            .filter(w => w?.get_window_type() === Meta.WindowType.NORMAL && !w.is_skip_taskbar())
+            .map(window => ({window, pid: window.get_pid(), title: window.get_title() ?? ''}));
+    }
+
     _renderActivity() {
         if (!this._settings)
             return;
@@ -993,10 +1153,14 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._activity.visible = enabled;
         this._activityOffer.visible = !enabled && this._settings.get_boolean('activity-offer');
         if (enabled) {
+            const windows = this.menu.isOpen ? this._windows() : [];
             this._activityRows.forEach((row, i) => {
                 row.actor.visible = i < rows.length;
-                if (rows[i])
-                    row.update(rows[i], motion);
+                if (!rows[i])
+                    return;
+                const session = this._sessions.find(s => s.id === rows[i].id);
+                const window = sessionWindow(this._activityStore.processes(session), folderName(session.cwd), windows)?.window ?? null;
+                row.update(rows[i], motion, contextNote(session.context, rows[i].kind, now), window);
             });
             const more = rows.length - ACTIVITY_ROWS;
             this._activityNote.visible = !rows.length || more > 0;
@@ -1298,6 +1462,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         }
         this._cancellable?.cancel();
         this._cancellable = null;
+        this._statusCancellable.cancel();
         if (this._timeoutId) {
             GLib.source_remove(this._timeoutId);
             this._timeoutId = 0;

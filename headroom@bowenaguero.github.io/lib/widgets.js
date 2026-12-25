@@ -18,6 +18,9 @@ const EASE_MODE = Clutter.AnimationMode.EASE_OUT_CUBIC;
 const TICK_WIDTH = 2;
 const TICK_GAP = 2;
 
+// Space between a ring and the one inside it, in stroke widths.
+const INNER_GAP = 0.75;
+
 function lookupColor(node, name) {
     const [found, color] = node.lookup_color(name, false);
     return found ? color : null;
@@ -48,6 +51,9 @@ function setSource(cr, color, alphaScale = 1) {
  *   -headroom-track-color  track; defaults to the foreground at 22%
  *   -headroom-marker-color elapsed-time tick
  *   -headroom-gap-color    gap on both sides of the tick; the menu background
+ *   -headroom-inner-color  fill of the ring inside; defaults to the foreground
+ *
+ * `inner`, when 0 or more, is the filled fraction of a second ring inside.
  */
 export const Ring = GObject.registerClass({
     GTypeName: 'HeadroomRing',
@@ -55,6 +61,8 @@ export const Ring = GObject.registerClass({
         'value': GObject.ParamSpec.double('value', null, null,
             GObject.ParamFlags.READWRITE, 0, 1, 0),
         'marker': GObject.ParamSpec.double('marker', null, null,
+            GObject.ParamFlags.READWRITE, -1, 1, -1),
+        'inner': GObject.ParamSpec.double('inner', null, null,
             GObject.ParamFlags.READWRITE, -1, 1, -1),
     },
 }, class Ring extends St.DrawingArea {
@@ -80,6 +88,19 @@ export const Ring = GObject.registerClass({
             return;
         this._marker = v;
         this.notify('marker');
+        this.queue_repaint();
+    }
+
+    get inner() {
+        return this._inner ?? -1;
+    }
+
+    set inner(v) {
+        v = Math.min(1, v);
+        if (v === this._inner)
+            return;
+        this._inner = v;
+        this.notify('inner');
         this.queue_repaint();
     }
 
@@ -119,21 +140,23 @@ export const Ring = GObject.registerClass({
         cr.setLineCap(1); // CAIRO_LINE_CAP_ROUND
         cr.setLineWidth(width);
 
-        // Track
         const track = lookupColor(node, '-headroom-track-color');
-        if (track)
-            setSource(cr, track);
-        else
-            setSource(cr, fg, 0.22);
-        cr.arc(cx, cy, radius, 0, 2 * Math.PI);
-        cr.stroke();
-
-        // Fill
-        if (this.value > 0.001) {
-            setSource(cr, lookupColor(node, '-headroom-fill-color') ?? fg);
-            cr.arc(cx, cy, radius, start, start + this.value * 2 * Math.PI);
+        const ring = (r, value, color) => {
+            if (track)
+                setSource(cr, track);
+            else
+                setSource(cr, fg, 0.22);
+            cr.arc(cx, cy, r, 0, 2 * Math.PI);
             cr.stroke();
-        }
+            if (value > 0.001) {
+                setSource(cr, lookupColor(node, color) ?? fg);
+                cr.arc(cx, cy, r, start, start + value * 2 * Math.PI);
+                cr.stroke();
+            }
+        };
+        ring(radius, this.value, '-headroom-fill-color');
+        if (this.inner >= 0)
+            ring(radius - width * (1 + INNER_GAP), this.inner, '-headroom-inner-color');
 
         // Elapsed-time tick, just past the stroke on both sides. A gap in the
         // background color keeps it readable over the fill and the track.

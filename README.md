@@ -112,7 +112,7 @@ Show how much you've used, or flip it around and show the headroom you have left
 <td valign="top">
 
 **Private by design**<br>
-Reads your usage straight from Anthropic, over HTTPS. No telemetry, no analytics, no third parties.
+Reads your usage and Claude's status straight from Anthropic, over HTTPS. No telemetry, no analytics, no third parties.
 
 </td>
 </tr>
@@ -121,6 +121,28 @@ Reads your usage straight from Anthropic, over HTTPS. No telemetry, no analytics
 
 **What Claude is doing**<br>
 Next to the ring, see when Claude Code is thinking, editing, running a command or compacting, and for how long, like *Editing 1m 12s*. It turns blue when Claude needs permission or has a question, and tells you when it's done or has hit a limit. The menu lists every open session. Off until you turn it on.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+**Every session at a glance**<br>
+Under each open session, see how much context it carries and how long its prompt cache lasts, like *148K context · cache lasts 42m*, so you can reply before it has to be read in again at full price. Click a session to bring its window forward.
+
+</td>
+<td valign="top">
+
+**Is it me or is it Claude?**<br>
+When Anthropic's status page reports a problem with Claude Code, a small warning mark appears by the ring, and the menu says what's wrong and since when.
+
+</td>
+</tr>
+<tr>
+<td colspan="2" valign="top">
+
+**Two limits in one ring**<br>
+Turn on **Week inside the ring** to draw the weekly limit as a second ring inside the session's. Each one takes its own warning color.
 
 </td>
 </tr>
@@ -238,6 +260,8 @@ Settings are split into three pages: **General** (top bar, menu, shortcuts and u
 | Claude Code folder | `~/.claude` | Where to look for the Claude Code login |
 | Top bar style | Ring and percentage | Ring and percentage, percentage only, or ring only |
 | Top bar limit | Automatic | Which limit the top bar shows: the session (or the week, without one), the weekly limit, or one model's weekly limit |
+| Week inside the ring | Off | Draw the weekly limit inside the session's ring |
+| Claude Code problems | On | Show when Anthropic's status page reports a problem with Claude Code |
 | Show what’s left | Off | Show remaining headroom instead of usage |
 | Warning colors | On | Turn amber, orange and red from 75%, in the top bar and the menu |
 | Per-model limits | On | Show per-model weekly limits in the menu |
@@ -287,6 +311,9 @@ Turning on **Show Claude activity** adds [hooks](https://code.claude.com/docs/en
 - Hooks are read when a session starts or its settings change, so a session that's already open appears when it next does something.
 - After you approve a long command, *Needs permission* stays until the command finishes, because Claude Code doesn't report the approval itself.
 - Versions of Claude Code before 2.1.335 don't report interruptions. If you stop one of those while it's thinking, Headroom shows it as working for up to 15 minutes, or until your next prompt.
+- The context is the size of the last reply's prompt in the session's log, and leaves out subagents. The log doesn't say how big the model's context window is, so there is no percentage. It is empty right after compacting, until the next reply.
+- The cache time is an estimate, counted from the last reply. It is hidden while Claude is working, since each request starts it over.
+- Clicking a session finds the terminal or editor it was started from. When one program has several windows, such as GNOME Terminal, Headroom goes by the window whose title names the session's folder. When it can't tell, or inside tmux or screen, the row can't be clicked. It brings the window forward, but can't pick a tab.
 - It covers Claude Code on this computer, not claude.ai chats.
 
 </details>
@@ -312,10 +339,11 @@ gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom toggle-
 ## Privacy
 
 - On its own, Headroom connects only to Anthropic (`api.anthropic.com` and `claude.ai`), over HTTPS, and only to read your usage.
+- It also reads Anthropic's public status page (`status.claude.com`) to show problems with Claude Code. No login or anything about you is sent. Turn it off under **Claude Code problems**.
 - It connects to GitHub only when you press **Check for updates** or **Update** in the preferences. Nothing about you or your usage is sent.
 - There is no telemetry, no analytics, and no other network traffic.
 - Claude Code usage is read from the session logs in the Claude Code folder (`projects/`), in place, and only token counts, model names, times and project folder names are kept, in memory. Prompts, replies and code are skipped and never stored or sent. Turn it off under **Usage by project and model**.
-- With **Show Claude activity** on, the session ID, folder, last event, tool name, process ID and times of each open Claude Code session are kept in `~/.local/share/headroom/activity`, and deleted when the session ends. Prompts, commands, file contents and replies are never saved.
+- With **Show Claude activity** on, the session ID, folder, path of its log, last event, tool name, process ID and times of each open Claude Code session are kept in `~/.local/share/headroom/activity`, and deleted when the session ends. Prompts, commands, file contents and replies are never saved.
 - Usage history (percentages and times only) is kept in `~/.cache/headroom/history.json` and never leaves your computer. Delete the file to clear it.
 - Your session key stays in your keyring. Your Claude Code token is read from disk when needed and never copied anywhere.
 
@@ -466,14 +494,17 @@ headroom@bowenaguero.github.io/
 ├── lib/
 │   ├── activity.js   Claude Code's states, animations and hook settings, no GNOME imports
 │   ├── activityStore.js  watches session files and edits Claude Code's settings
-│   ├── api.js        fetching usage over HTTP
+│   ├── api.js        fetching usage and Claude's status over HTTP
+│   ├── context.js    a session's context and cache, from the end of its log, no GNOME imports
 │   ├── fonts.js      loads the bundled Geist font
 │   ├── panel.js      which limit the top bar shows, no GNOME imports
 │   ├── prefsStyle.js Geist styling for the preferences window
 │   ├── secret.js     keyring storage for the session key
+│   ├── status.js     reads Claude's status page, no GNOME imports
 │   ├── updates.js    finds and installs new releases, for the preferences
 │   ├── usage.js      parsing, formatting and pace forecast, no GNOME imports
-│   └── widgets.js    the ring, bars and other menu widgets
+│   ├── widgets.js    the ring, bars and other menu widgets
+│   └── windows.js    finds the window a session runs in, no GNOME imports
 ├── stylesheet.css    menu and top bar styles, with the Geist colors they use
 ├── fonts/            Geist, under the SIL Open Font License
 └── schemas/          GSettings schema

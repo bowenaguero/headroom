@@ -249,10 +249,20 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         group.add(comboRow(settings, 'panel-mode', PANEL_MODES, 'Style'));
         group.add(comboRow(settings, 'panel-limit', panelLimitOptions(), 'Limit',
             'Automatic shows the session'));
+        const week = switchRow(settings, 'panel-week-ring', 'Week inside the ring',
+            'A second ring for the weekly limit, while the top bar shows the session');
+        const syncWeek = () => {
+            week.sensitive = settings.get_string('panel-mode') !== 'percent';
+        };
+        settings.connect('changed::panel-mode', syncWeek);
+        syncWeek();
+        group.add(week);
         group.add(switchRow(settings, 'show-remaining', 'Show what’s left',
             'Count down from 100% instead of up from 0%'));
         group.add(switchRow(settings, 'color-indicator', 'Warning colors',
             'Turn amber, orange and red from 75%, here and in the menu'));
+        group.add(switchRow(settings, 'status-check', 'Claude Code problems',
+            'Show when Claude’s status page, status.claude.com, reports one'));
         return group;
     }
 
@@ -260,7 +270,8 @@ export default class HeadroomPreferences extends ExtensionPreferences {
         const group = new Adw.PreferencesGroup({
             title: 'Claude activity',
             description: 'See when Claude Code is working, done or needs you. This adds hooks to Claude Code’s settings that ' +
-                'note each session’s state on this computer, never your prompts or code. Turning it off removes them.',
+                'note each session’s state on this computer, never your prompts or code. Turning it off removes them. ' +
+                'The menu also estimates each session’s context and cache from its log.',
         });
         group.add(switchRow(settings, 'activity-enabled', 'Show Claude activity'));
         const labels = switchRow(settings, 'activity-labels', 'Label and timer',

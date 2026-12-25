@@ -8,6 +8,8 @@ import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
 import {addHooks, oldestVersion, parseSession, removeHooks} from './activity.js';
+import {readContext} from './context.js';
+import {parentPid, processChain} from './windows.js';
 
 const SETTLE_MS = 60;
 const MAX_FILE_BYTES = 16 * 1024;
@@ -15,6 +17,9 @@ const MAX_FILE_BYTES = 16 * 1024;
 const VERSION_DAYS = 7;
 const VERSION_FILES = 20;
 const VERSION_BYTES = 64 * 1024;
+// How much of the end of a session's log to read for its last reply. Large
+// tool results can push it further back, so a miss tries once more.
+const TAIL_BYTES = [256 * 1024, 4 * 1024 * 1024];
 
 const decode = bytes => new TextDecoder().decode(bytes);
 const isError = (e, code) => Boolean(e?.matches?.(Gio.IOErrorEnum, code));
@@ -69,6 +74,9 @@ export class ActivityStore {
         this._monitor = null;
         this._settleId = 0;
         this._queue = Promise.resolve();
+        // What was read from each session's log, and its parent processes.
+        this._contexts = new Map();
+        this._chains = new Map();
     }
 
     /**
@@ -102,7 +110,7 @@ export class ActivityStore {
 
     /**
      * Reads the open sessions, and deletes the files of those whose Claude
-     * Code process is gone.
+     * Code process is gone. Each session gets a `context` from readContext.
      *
      * @returns {Promise<object[]>}
      */
@@ -134,7 +142,75 @@ export class ActivityStore {
                 return null; // The session ended while it was being read.
             }
         }));
-        return sessions.filter(Boolean);
+        const open = sessions.filter(Boolean);
+        await Promise.all(open.map(async session => {
+            session.context = await this._context(session);
+        }));
+        for (const [map, key] of [[this._contexts, 'log'], [this._chains, 'pid']]) {
+            const used = new Set(open.map(s => s[key]));
+            for (const k of map.keys()) {
+                if (!used.has(k))
+                    map.delete(k);
+            }
+        }
+        return open;
+    }
+
+    /** Reads the end of a session's log, unless it is as it was last time. */
+    async _context({log}) {
+        if (!log.startsWith('/') || !log.endsWith('.jsonl'))
+            return null;
+        const file = Gio.File.new_for_path(log);
+        try {
+            const info = await call(file, 'query_info', 'standard::size', Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_LOW, this._cancellable);
+            const size = info.get_size();
+            const known = this._contexts.get(log);
+            if (known?.size === size)
+                return known.context;
+            let context = null;
+            for (const length of TAIL_BYTES) {
+                context = readContext(await this._tail(file, size, length));
+                if (context || length >= size)
+                    break;
+            }
+            this._contexts.set(log, {size, context});
+            return context;
+        } catch (e) {
+            if (isError(e, Gio.IOErrorEnum.CANCELLED))
+                throw e;
+            return null; // No log yet, or it is gone.
+        }
+    }
+
+    async _tail(file, size, length) {
+        const stream = await call(file, 'read', GLib.PRIORITY_LOW, this._cancellable);
+        try {
+            stream.seek(Math.max(0, size - length), GLib.SeekType.SET, this._cancellable);
+            const bytes = await call(stream, 'read_bytes', length, GLib.PRIORITY_LOW, this._cancellable);
+            return decode(bytes.toArray());
+        } finally {
+            stream.close_async(GLib.PRIORITY_LOW, null, null);
+        }
+    }
+
+    /**
+     * A session's process and its parents, nearest first. /proc is in memory,
+     * so reading it here doesn't wait on a disk.
+     *
+     * @param {object} session from load
+     * @returns {number[]}
+     */
+    processes({pid}) {
+        if (!this._chains.has(pid)) {
+            this._chains.set(pid, processChain(pid, p => {
+                try {
+                    return parentPid(decode(GLib.file_get_contents(`/proc/${p}/stat`)[1]));
+                } catch {
+                    return 0;
+                }
+            }));
+        }
+        return this._chains.get(pid);
     }
 
     /** Whether a session's Claude Code process still exists. */

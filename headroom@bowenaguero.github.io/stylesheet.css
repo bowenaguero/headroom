@@ -50,6 +50,14 @@
   -headroom-ring-width: 2.6px;
 }
 
+.headroom-panel-ring-two {
+  width: 16px;
+  height: 16px;
+  -headroom-ring-width: 1.9px;
+}
+
+.headroom-panel-status { icon-size: 14px; }
+
 .headroom-panel-label {
   font-weight: 600;
   font-feature-settings: "tnum";
@@ -65,6 +73,9 @@
 .headroom-panel-ring.headroom-warn { -headroom-fill-color: #ffae00; }
 .headroom-panel-ring.headroom-high { -headroom-fill-color: #ff9300; }
 .headroom-panel-ring.headroom-critical { -headroom-fill-color: #ff565f; }
+.headroom-panel-ring.headroom-inner-warn { -headroom-inner-color: #ffae00; }
+.headroom-panel-ring.headroom-inner-high { -headroom-inner-color: #ff9300; }
+.headroom-panel-ring.headroom-inner-critical { -headroom-inner-color: #ff565f; }
 .headroom-panel-label.headroom-warn { color: #ffae00; }
 .headroom-panel-label.headroom-high { color: #ff9300; }
 .headroom-panel-label.headroom-critical { color: #ff565f; }
@@ -74,6 +85,9 @@
 .headroom-light .headroom-panel-ring.headroom-warn,
 .headroom-light .headroom-panel-ring.headroom-high { -headroom-fill-color: #aa4d00; }
 .headroom-light .headroom-panel-ring.headroom-critical { -headroom-fill-color: #d8001b; }
+.headroom-light .headroom-panel-ring.headroom-inner-warn,
+.headroom-light .headroom-panel-ring.headroom-inner-high { -headroom-inner-color: #aa4d00; }
+.headroom-light .headroom-panel-ring.headroom-inner-critical { -headroom-inner-color: #d8001b; }
 .headroom-light .headroom-panel-label.headroom-warn,
 .headroom-light .headroom-panel-label.headroom-high { color: #aa4d00; }
 .headroom-light .headroom-panel-label.headroom-critical { color: #d8001b; }
@@ -177,6 +191,7 @@
 .headroom-icon-button:focus,
 .headroom-message-button:focus,
 .headroom-segment:focus,
+.headroom-activity-row:focus,
 .headroom-link:focus {
   box-shadow: 0 0 0 2px #006efe;
 }
@@ -199,6 +214,22 @@
 
 .headroom-notice-text {
   font-size: 0.93em;
+}
+
+/* A problem on Claude's side, so not in a warning color of yours. */
+
+.headroom-status {
+  spacing: 8px;
+  margin: 8px 16px;
+  padding: 8px 4px 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #2e2e2e;
+  background-color: #1a1a1a;
+}
+
+.headroom-status-title {
+  font-size: 0.93em;
+  font-weight: 500;
 }
 
 /* Hero */
@@ -430,7 +461,39 @@
 
 /* Open Claude Code sessions */
 
-.headroom-activity-row { spacing: 8px; }
+/* Rows reach past the text on both sides, for the hover color. */
+.headroom-activity {
+  spacing: 4px;
+  padding: 16px 8px;
+}
+
+.headroom-activity .headroom-section-title,
+.headroom-activity .headroom-empty { margin: 0 8px; }
+
+.headroom-activity-row {
+  padding: 4px 8px;
+  border-radius: 6px;
+  transition-duration: 150ms;
+}
+
+.headroom-activity-row:hover { background-color: #1a1a1a; }
+.headroom-activity-row:active { background-color: #1f1f1f; }
+
+.headroom-activity-line { spacing: 8px; }
+
+/* In line with the folder's name. */
+.headroom-activity-note {
+  spacing: 4px;
+  padding-left: 24px;
+}
+
+.headroom-activity-context {
+  font-size: 0.86em;
+  font-feature-settings: "tnum";
+  color: #a0a0a0;
+}
+
+.headroom-activity-context.headroom-activity-warn { color: #ff9300; }
 
 .headroom-activity-name {
   font-size: 0.93em;
@@ -570,6 +633,7 @@
 .headroom-light .headroom-icon-button:focus,
 .headroom-light .headroom-message-button:focus,
 .headroom-light .headroom-segment:focus,
+.headroom-light .headroom-activity-row:focus,
 .headroom-light .headroom-link:focus { box-shadow: 0 0 0 2px #006bff; }
 
 .headroom-light .headroom-notice {
@@ -608,10 +672,16 @@
 
 .headroom-light .headroom-activity-name,
 .headroom-light .headroom-activity-time,
+.headroom-light .headroom-activity-context,
 .headroom-light .headroom-activity-idle .headroom-activity-icon,
 .headroom-light .headroom-activity-idle .headroom-activity-state { color: #4d4d4d; }
 .headroom-light .headroom-activity-attention .headroom-activity-icon,
 .headroom-light .headroom-activity-attention .headroom-activity-state { color: #0068d6; }
+
+.headroom-light .headroom-activity-context.headroom-activity-warn { color: #aa4d00; }
+.headroom-light .headroom-activity-row:hover { background-color: #f2f2f2; }
+.headroom-light .headroom-activity-row:active { background-color: #ebebeb; }
+.headroom-light .headroom-status { border-color: #eaeaea; background-color: #fafafa; }
 
 .headroom-light .headroom-pace-cool { background-color: #28a948; }
 .headroom-light .headroom-pace-steady { background-color: #006bff; }
