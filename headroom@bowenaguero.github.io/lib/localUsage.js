@@ -126,7 +126,8 @@ function count(v) {
  * malformed lines.
  *
  * @param {string} line one JSON line
- * @returns {object|null} {key, t, model, cwd, input, output, cacheWrite5m, cacheWrite1h, cacheRead}
+ * @returns {object|null} {key, t, model, cwd, input, output, cacheWrite5m, cacheWrite1h, cacheRead, sidechain};
+ *   `sidechain` marks a subagent's reply
  */
 export function parseLine(line) {
     // Most lines are prompts and tool output; skip them before parsing.
@@ -169,6 +170,7 @@ export function parseLine(line) {
         cacheWrite5m,
         cacheWrite1h,
         cacheRead: count(usage.cache_read_input_tokens),
+        sidechain: json.isSidechain === true,
     };
     if (eventTokens(event) === 0)
         return null;

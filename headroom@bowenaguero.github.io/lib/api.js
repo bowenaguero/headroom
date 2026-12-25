@@ -15,11 +15,13 @@ import Soup from 'gi://Soup?version=3.0';
 import {parseCredentials, parseExtraUsage, parseUsage, pickOrganization} from './usage.js';
 import {parseRetryAfter} from './polling.js';
 import {lookupSessionKey} from './secret.js';
+import {parseStatus} from './status.js';
 
 Gio._promisify(Soup.Session.prototype, 'send_and_read_async');
 
 const OAUTH_USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 const CLAUDE_AI_API = 'https://claude.ai/api';
+const STATUS_URL = 'https://status.claude.com/api/v2/summary.json';
 const USER_AGENT = 'Mozilla/5.0 (X11; Linux x86_64) Headroom/0.1';
 
 function loadContents(file, cancellable) {
@@ -50,12 +52,13 @@ export class UsageError extends Error {
 export class UsageClient {
     /**
      * @param {Gio.Settings} settings extension settings
-     * @param {{oauthUsageUrl?: string, claudeAiApi?: string}} [endpoints] overrides, for tests
+     * @param {{oauthUsageUrl?: string, claudeAiApi?: string, statusUrl?: string}} [endpoints] overrides, for tests
      */
     constructor(settings, endpoints = {}) {
         this._settings = settings;
         this._oauthUsageUrl = endpoints.oauthUsageUrl ?? OAUTH_USAGE_URL;
         this._claudeAiApi = endpoints.claudeAiApi ?? CLAUDE_AI_API;
+        this._statusUrl = endpoints.statusUrl ?? STATUS_URL;
         this._session = new Soup.Session({user_agent: USER_AGENT, timeout: 30});
     }
 
@@ -94,6 +97,17 @@ export class UsageClient {
         throw new UsageError(
             'Log in to Claude Code on this computer, or add a claude.ai session key in Preferences.',
             {auth: true});
+    }
+
+    /**
+     * Fetches problems with Claude Code from Claude's public status page. No
+     * sign-in goes with the request.
+     *
+     * @param {Gio.Cancellable} [cancellable] cancels the request
+     * @returns {Promise<ReturnType<typeof parseStatus>>}
+     */
+    async fetchStatus(cancellable = null) {
+        return parseStatus(await this._getJson(this._statusUrl, {}, cancellable));
     }
 
     _credentialsFile() {

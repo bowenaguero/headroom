@@ -5,9 +5,10 @@
 # JSON on standard input. Notes what the session is doing in a small file that
 # Headroom reads: sessions/<session id>.json, next to this script.
 #
-# Only the event, tool name, session id, folder, process id and times are
-# kept. Prompts, commands, file contents and replies are read past and never
-# saved. It prints nothing and always succeeds, so it can't affect Claude Code.
+# Only the event, tool name, session id, folder, path of the session's log,
+# process id and times are kept. Prompts, commands, file contents and replies
+# are read past and never saved. It prints nothing and always succeeds, so it
+# can't affect Claude Code.
 
 LC_ALL=C
 export LC_ALL
@@ -95,7 +96,7 @@ esac
 
 mkdir -p "$dir" 2>/dev/null || exit 0
 temp=$dir/.$session.$$
-printf '{"v":1,"event":"%s","tool":"%s","detail":"%s","session":"%s","cwd":"%s","pid":%s,"started":%s,"at":%s}\n' \
-    "$event" "$tool" "$detail" "$session" "$(field cwd)" "$PPID" "$started" "$now" >"$temp" 2>/dev/null &&
+printf '{"v":1,"event":"%s","tool":"%s","detail":"%s","session":"%s","cwd":"%s","log":"%s","pid":%s,"started":%s,"at":%s}\n' \
+    "$event" "$tool" "$detail" "$session" "$(field cwd)" "$(field transcript_path)" "$PPID" "$started" "$now" >"$temp" 2>/dev/null &&
     mv -f "$temp" "$file" 2>/dev/null
 exit 0

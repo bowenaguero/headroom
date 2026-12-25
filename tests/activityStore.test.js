@@ -91,7 +91,7 @@ await test('install goes by the oldest version in the recent logs', async () => 
 
 await test('the script follows a turn', () => {
     let s = fire('SessionStart', {source: 'startup'});
-    eq([s.event, s.started, s.cwd], ['SessionStart', 0, '/home/me/my "app"']);
+    eq([s.event, s.started, s.cwd, s.log], ['SessionStart', 0, '/home/me/my "app"', '/t.jsonl']);
     s = fire('UserPromptSubmit', {prompt: 'secret "session_id":"other"'});
     const {started} = s;
     eq(started > 1e9 && s.at === started, true);
@@ -133,6 +133,25 @@ await test('load drops sessions whose process is gone', async () => {
     write('gone', 2 ** 22 + 5);
     GLib.file_set_contents(`${path}/sessions/bad.json`, 'nope');
     eq((await store.load()).map(s => s.id), ['live']);
+});
+
+await test('load adds the context from the end of a log', async () => {
+    const log = `${temp}/log.jsonl`;
+    const reply = (id, tokens) => `${JSON.stringify({
+        type: 'assistant', timestamp: '2026-12-25T17:00:00Z', isSidechain: false,
+        message: {id, model: 'claude-opus-5-6', usage: {input_tokens: 0, output_tokens: 5, cache_read_input_tokens: tokens,
+            cache_creation_input_tokens: 0, cache_creation: {ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 0}}},
+    })}\n`;
+    // Far enough back that the first, shorter read misses it.
+    GLib.file_set_contents(log, `${reply('a', 1000)}${JSON.stringify({type: 'user', x: 'x'.repeat(400000)})}\n`);
+    const pid = new Gio.Credentials().get_unix_pid();
+    GLib.file_set_contents(`${path}/sessions/live.json`,
+        `{"v":1,"event":"Stop","tool":"","detail":"","session":"live","cwd":"/x","log":"${log}","pid":${pid},"started":1,"at":2}\n`);
+    eq((await store.load())[0].context, {tokens: 1000, expiresAt: null, ttl: 0});
+    GLib.file_set_contents(log, read(log) + reply('b', 2000));
+    const [live] = await store.load();
+    eq(live.context.tokens, 2000);
+    eq([store.processes(live)[0] === pid, store.processes(live).length > 1], [true, true]);
 });
 
 await test('watch reports a change', async () => {

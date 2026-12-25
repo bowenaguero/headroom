@@ -78,6 +78,7 @@ export function parseSession(text) {
         pid: num(json.pid),
         started: num(json.started),
         at: json.at,
+        log: str(json.log),
     };
 }
 

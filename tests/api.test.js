@@ -48,6 +48,8 @@ server.add_handler(null, (_srv, msg, path) => {
         body = JSON.stringify({five_hour: null, seven_day: {utilization: '55'}});
     } else if (path === '/api/organizations/org-chat/overage_spend_limit') {
         body = JSON.stringify({is_enabled: true, used_credits: 99, monthly_credit_limit: 2000, currency: 'EUR'});
+    } else if (path === '/status') {
+        body = JSON.stringify({components: [{name: 'Claude Code', status: 'major_outage'}], incidents: []});
     } else {
         status = 404;
     }
@@ -78,7 +80,7 @@ function assert(cond, msg) {
         throw new Error(msg);
 }
 
-const endpoints = {oauthUsageUrl: `${base}/oauth/usage`, claudeAiApi: `${base}/api`};
+const endpoints = {oauthUsageUrl: `${base}/oauth/usage`, claudeAiApi: `${base}/api`, statusUrl: `${base}/status`};
 
 async function main() {
     await test('Claude Code login: sends bearer token and parses usage', async () => {
@@ -91,6 +93,14 @@ async function main() {
         assert(r.usage.session.percent === 64, 'session percent');
         assert(r.usage.extra.used === 2.5 && r.usage.extra.limit === 10, 'extra usage');
         assert(r.plan === 'pro' && r.source === 'Claude Code', 'plan/source');
+    });
+
+    await test('status: read without any login', async () => {
+        const client = new UsageClient(new FakeSettings({}), endpoints);
+        const status = await client.fetchStatus(null);
+        const req = requests.at(-1);
+        assert(status.title === 'Claude Code is down', `title ${status.title}`);
+        assert(!req.auth && !req.cookie, 'no login sent');
     });
 
     await test('Claude Code login: expired token is an auth error, no request sent', async () => {
