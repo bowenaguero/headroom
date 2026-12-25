@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.0](https://github.com/bowenaguero/headroom/compare/v0.4.1...v0.5.0) (2026-12-25)
+
+
+### Added
+
+* show Claude outages, session context and cache, and the week in the ring ([#27](https://github.com/bowenaguero/headroom/issues/27)) ([ca17ad3](https://github.com/bowenaguero/headroom/commit/ca17ad36041d031bf500c09d31832af8fc5f15e7))
+* show what Claude Code is doing next to your usage ([#26](https://github.com/bowenaguero/headroom/issues/26)) ([8c026e3](https://github.com/bowenaguero/headroom/commit/8c026e38cbdeadd52e6f2f9909762eb35d446c8e))
+
 ## [0.4.1](https://github.com/bowenaguero/headroom/compare/v0.4.0...v0.4.1) (2026-12-24)
 
 
