@@ -12,5 +12,5 @@
   "url": "https://github.com/bowenaguero/headroom",
   "settings-schema": "org.gnome.shell.extensions.headroom",
   "version": 2,
-  "version-name": "0.5.0"
+  "version-name": "0.5.1"
 }
