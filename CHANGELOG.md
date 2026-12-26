@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.6.0](https://github.com/bowenaguero/headroom/compare/v0.5.1...v0.6.0) (2026-12-26)
+
+
+### Added
+
+* **menu:** collapse the menu's sections by default, and refresh the README ([#31](https://github.com/bowenaguero/headroom/issues/31)) ([07b63b4](https://github.com/bowenaguero/headroom/commit/07b63b47864e53e9de125932c57f77b6d1441a05))
+* **menu:** give the menu's sections one shape and slide them open ([#32](https://github.com/bowenaguero/headroom/issues/32)) ([08062cb](https://github.com/bowenaguero/headroom/commit/08062cbde78bab83667f64110c22b832fb95ee4e))
+
 ## [0.5.1](https://github.com/bowenaguero/headroom/compare/v0.5.0...v0.5.1) (2026-12-26)
 
 
