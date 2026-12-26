@@ -622,7 +622,7 @@ class HeadroomIndicator extends PanelMenu.Button {
     _buildLocal(card) {
         this._local = box(true, {style_class: 'headroom-local'});
         const head = box(false, {style_class: 'headroom-section-head'});
-        head.add_child(label('Claude Code', 'headroom-section-title'));
+        head.add_child(label('Projects', 'headroom-section-title'));
         head.add_child(new St.Widget({x_expand: true}));
         const toggle = box(false, {style_class: 'headroom-segmented'});
         this._rangeButtons = new Map();
