@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/bowenaguero/headroom/compare/v0.5.0...v0.5.1) (2026-12-26)
+
+
+### Fixed
+
+* **menu:** call the list of open sessions Sessions ([#29](https://github.com/bowenaguero/headroom/issues/29)) ([2d780ae](https://github.com/bowenaguero/headroom/commit/2d780aeddd6b9011d745427f5d17c2b865ebe461))
+
 ## [0.5.0](https://github.com/bowenaguero/headroom/compare/v0.4.1...v0.5.0) (2026-12-25)
 
 
