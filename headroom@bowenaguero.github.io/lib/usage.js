@@ -523,3 +523,17 @@ export function formatAgo(date, now = new Date()) {
         return `${hours} h ago`;
     return `${Math.floor(hours / 24)} d ago`;
 }
+
+/**
+ * The one limit to name when the weekly list is closed: the fullest once it
+ * runs high, since that is the one to know about, and the first until then.
+ *
+ * @param {Array<{name: string, percent: number}>} limits limits in menu order
+ * @returns {{name: string, percent: number}|null}
+ */
+export function weeklySummary(limits) {
+    if (!limits.length)
+        return null;
+    const fullest = limits.reduce((a, b) => (b.percent > a.percent ? b : a));
+    return fullest.percent >= 75 ? fullest : limits[0];
+}
