@@ -162,7 +162,7 @@ test('UsageLedger counts each reply once', () => {
     eq(ledger.size, 2);
 });
 
-test('UsageLedger.summarize groups by project and model, costliest first', () => {
+test('UsageLedger.summarize groups by project and model, most tokens first', () => {
     const ledger = new UsageLedger();
     const a = '-home-me-code-alpha';
     const b = '-home-me-code-beta';
@@ -171,10 +171,10 @@ test('UsageLedger.summarize groups by project and model, costliest first', () =>
     ledger.add(b, parseLine(line({id: '3', cwd: '/home/me/code/beta', model: 'claude-haiku-4-5', usage: {output_tokens: 1e6}})));
     ledger.add(b, parseLine(line({id: '4', cwd: '/home/me/code/beta', model: 'new-model'})));
     const s = ledger.summarize(0);
-    eq(s.projects.map(p => p.label), ['alpha', 'beta']);
-    eq(s.models.map(m => m.label), ['Opus 4.5', 'Haiku 4.5', 'new-model']);
-    near(s.projects[0].cost, 25 + 10 * 5 / 1e6);
-    eq(s.projects[1].requests, 3);
+    eq(s.projects.map(p => p.label), ['beta', 'alpha']);
+    eq(s.models.map(m => m.label), ['Haiku 4.5', 'Opus 4.5', 'new-model']);
+    near(s.projects[1].cost, 25 + 10 * 5 / 1e6);
+    eq(s.projects[0].requests, 3);
     eq(s.unpriced, 1);
 });
 

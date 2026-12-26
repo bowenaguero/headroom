@@ -287,5 +287,5 @@ export function formatRate(ratePerHour, unit = 'hour') {
     const rounded = value >= 10 ? Math.round(value) : Math.round(value * 10) / 10;
     if (rounded <= 0)
         return 'Idle lately';
-    return `+${rounded}% per ${unit} lately`;
+    return `Using ${rounded}% per ${unit}`;
 }

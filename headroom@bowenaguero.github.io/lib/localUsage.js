@@ -297,7 +297,7 @@ export class UsageLedger {
 
     /**
      * Totals from `since` to `until`, by project and by model, each list
-     * sorted by estimated cost and then by tokens.
+     * sorted by tokens.
      *
      * @param {number} since start time in ms
      * @param {number} [until] end time in ms
@@ -333,7 +333,7 @@ export class UsageLedger {
             const info = modelInfo(e.model);
             bump(models, info.key, info.label, tokens, cost);
         }
-        const order = (a, b) => b.cost - a.cost || b.tokens - a.tokens || a.label.localeCompare(b.label);
+        const order = (a, b) => b.tokens - a.tokens || a.label.localeCompare(b.label);
         return {
             ...total,
             projects: [...projects.values()].sort(order),

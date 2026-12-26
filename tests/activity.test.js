@@ -129,10 +129,12 @@ test('activityRows tells folders of the same name apart', () => {
 test('sessionsSummary counts sessions, and says when one is waiting', () => {
     const sum = sessions => sessionsSummary(activityRows(sessions, NOW));
     const ask = id => session('PermissionRequest', {id, tool: 'Bash', at: NOW - 20});
-    eq(sum([]), {text: 'None open', attention: false});
-    eq(sum([session('Stop', {id: 'a'}), session('SessionStart', {id: 'b'})]), {text: '2 open', attention: false});
-    eq(sum([session('Stop', {id: 'a'}), ask('b')]), {text: 'Needs permission', attention: true});
-    eq(sum([ask('a'), ask('b')]), {text: '2 need you', attention: true});
+    eq(sum([]), {detail: '', text: 'None open', attention: false});
+    eq(sum([session('Stop', {id: 'a'}), session('SessionStart', {id: 'b'})]), {detail: '', text: '2 open', attention: false});
+    eq(sum([session('Stop', {id: 'a'}), ask('b')]), {detail: 'in headroom', text: 'Needs permission', attention: true});
+    eq(sum([session('Stop', {id: 'a'}), session('PreToolUse', {id: 'b', cwd: '/w/site', tool: 'Edit'})]),
+        {detail: 'editing in site', text: '2 open', attention: false});
+    eq(sum([ask('a'), ask('b')]), {detail: '', text: '2 need you', attention: true});
 });
 
 test('panelActivity lets go of what is over or has been seen', () => {

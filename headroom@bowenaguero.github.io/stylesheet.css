@@ -12,7 +12,7 @@
  *
  *                      dark      light
  *   background-100     #000000   #ffffff   menu
- *   background-200     #000000   #fafafa   footer
+ *   (between)          #111111   #f7f7f7   open section
  *   gray-100           #1a1a1a   #f2f2f2   hover, selected
  *   gray-200           #1f1f1f   #ebebeb   tracks, badge, pressed
  *   gray-400           #2e2e2e   #eaeaea   borders
@@ -142,8 +142,6 @@
   font-size: 0.95em;
   color: #ededed;
 }
-
-.headroom-card-wide { min-width: 393px; }
 
 .headroom-header {
   spacing: 8px;
@@ -397,40 +395,49 @@
   background-color: #cccccc;
 }
 
-/* Secondary sections: weekly limits, extra usage, Claude Code. The lines
-   between them run edge to edge. */
+/* Sections: sessions, weekly limit, extra usage, tokens. Space sets them
+   apart, and an open one sits on a quiet panel of its own. */
 
-.headroom-details,
-.headroom-section { border-top: 1px solid #2e2e2e; }
+.headroom-details { border-top: 1px solid #2e2e2e; }
 
-.headroom-section-head { padding: 4px 8px; }
+.headroom-section {
+  margin: 0 8px 4px 8px;
+  border-radius: 8px;
+  transition-duration: 250ms;
+}
+
+.headroom-section-open { background-color: #111111; }
 
 .headroom-section-button {
-  padding: 8px;
-  border-radius: 6px;
+  padding: 11px 8px;
+  border-radius: 8px;
   transition-duration: 150ms;
 }
 
 .headroom-section-button:hover { background-color: #1a1a1a; }
 .headroom-section-button:active { background-color: #1f1f1f; }
 
-.headroom-section-control { margin-right: 8px; }
+.headroom-section-line { spacing: 8px; }
 
 .headroom-section-chevron {
   icon-size: 12px;
-  margin-left: 6px;
   color: #a0a0a0;
 }
 
 .headroom-section-body {
   spacing: 8px;
-  padding: 0 16px 16px 16px;
+  padding: 4px 8px 12px 8px;
 }
 
+.headroom-section-rows { spacing: 8px; }
+
+/* The same width for all, so the words after them line up. */
 .headroom-section-title {
-  font-size: 0.93em;
+  min-width: 84px;
   font-weight: 500;
 }
+
+.headroom-section-value { font-feature-settings: "tnum"; }
 
 .headroom-section-meta {
   font-size: 0.86em;
@@ -438,10 +445,10 @@
 }
 
 .headroom-section-meta { font-feature-settings: "tnum"; }
-.headroom-section-meta.headroom-warn,
-.headroom-section-meta.headroom-high { color: #ff9300; }
-.headroom-section-meta.headroom-critical { color: #ff565f; }
-.headroom-section-meta.headroom-section-attention { color: #52a8ff; }
+.headroom-section-value.headroom-warn,
+.headroom-section-value.headroom-high { color: #ff9300; }
+.headroom-section-value.headroom-critical { color: #ff565f; }
+.headroom-section-value.headroom-section-attention { color: #52a8ff; }
 
 .headroom-limit-row {
   spacing: 12px;
@@ -485,7 +492,7 @@
 /* Rows reach past the text on both sides, for the hover color. */
 .headroom-section-body.headroom-activity {
   spacing: 4px;
-  padding: 0 8px 12px 8px;
+  padding: 0 0 8px 0;
 }
 
 .headroom-activity .headroom-empty { margin: 0 8px; }
@@ -564,16 +571,7 @@
   background-color: #1f1f1f;
 }
 
-.headroom-local-summary {
-  spacing: 8px;
-}
-
-.headroom-local-cost {
-  font-size: 1.14em;
-  font-weight: 600;
-  letter-spacing: -0.32px;
-  font-feature-settings: "tnum";
-}
+.headroom-local-last { spacing: 8px; }
 
 .headroom-local-name {
   width: 96px;
@@ -581,18 +579,11 @@
 
 .headroom-local-fill { background-color: #8f8f8f; }
 
-.headroom-local-models {
-  font-size: 0.86em;
-  color: #a0a0a0;
-}
-
 /* Footer */
 
 .headroom-footer {
   spacing: 8px;
   padding: 8px 8px 8px 16px;
-  border-top: 1px solid #2e2e2e;
-  border-radius: 0 0 11px 11px;
 }
 
 .headroom-footer-text {
@@ -641,7 +632,6 @@
 .headroom-light .headroom-section-meta,
 .headroom-light .headroom-section-chevron,
 .headroom-light .headroom-limit-name,
-.headroom-light .headroom-local-models,
 .headroom-light .headroom-footer-text,
 .headroom-light .headroom-icon-button,
 .headroom-light .headroom-segment { color: #4d4d4d; }
@@ -686,13 +676,13 @@
 
 .headroom-light .headroom-hero-headline.headroom-warn,
 .headroom-light .headroom-hero-headline.headroom-high,
-.headroom-light .headroom-section-meta.headroom-warn,
-.headroom-light .headroom-section-meta.headroom-high,
+.headroom-light .headroom-section-value.headroom-warn,
+.headroom-light .headroom-section-value.headroom-high,
 .headroom-light .headroom-limit-value.headroom-warn,
 .headroom-light .headroom-limit-value.headroom-high,
 .headroom-light .headroom-message-badge.headroom-tone-warn { color: #aa4d00; }
 .headroom-light .headroom-hero-headline.headroom-critical,
-.headroom-light .headroom-section-meta.headroom-critical,
+.headroom-light .headroom-section-value.headroom-critical,
 .headroom-light .headroom-limit-value.headroom-critical { color: #d8001b; }
 
 .headroom-light .headroom-activity-name,
@@ -700,7 +690,7 @@
 .headroom-light .headroom-activity-context,
 .headroom-light .headroom-activity-idle .headroom-activity-icon,
 .headroom-light .headroom-activity-idle .headroom-activity-state { color: #4d4d4d; }
-.headroom-light .headroom-section-meta.headroom-section-attention,
+.headroom-light .headroom-section-value.headroom-section-attention,
 .headroom-light .headroom-activity-attention .headroom-activity-icon,
 .headroom-light .headroom-activity-attention .headroom-activity-state { color: #0068d6; }
 
@@ -716,9 +706,7 @@
 
 .headroom-light .headroom-message-badge,
 .headroom-light .headroom-details,
-.headroom-light .headroom-section,
-.headroom-light .headroom-segmented,
-.headroom-light .headroom-footer { border-color: #eaeaea; }
+.headroom-light .headroom-segmented { border-color: #eaeaea; }
 
 .headroom-light .headroom-message-button { color: #ffffff; background-color: #171717; }
 .headroom-light .headroom-message-button:hover { background-color: #383838; }
@@ -735,6 +723,6 @@
 .headroom-light .headroom-segment:hover { color: #171717; }
 .headroom-light .headroom-segment-active { color: #171717; background-color: #ebebeb; }
 
-.headroom-light .headroom-footer { background-color: #fafafa; }
+.headroom-light .headroom-section-open { background-color: #f7f7f7; }
 .headroom-light .headroom-link { color: #171717; }
 .headroom-light .headroom-link:hover { background-color: #ebebeb; }

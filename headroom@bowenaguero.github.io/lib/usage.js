@@ -382,7 +382,7 @@ export function dailyBudget(extra, resetsAt, now = new Date()) {
 }
 
 /**
- * Formats a burn rate as spend per day: "+$4.20 a day lately".
+ * Formats a burn rate as spend per day: "Spending $4.20 a day".
  *
  * @param {number|null} ratePerHour percentage points of the limit per hour
  * @param {number} limit the spend limit, in major units
@@ -395,7 +395,7 @@ export function formatSpendRate(ratePerHour, limit, currency = 'USD') {
     const perDay = ratePerHour * 24 / 100 * limit;
     if (perDay < 0.005)
         return 'Idle lately';
-    return `+${formatMoney(perDay, currency)} a day lately`;
+    return `Spending ${formatMoney(perDay, currency)} a day`;
 }
 
 /**
