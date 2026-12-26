@@ -113,6 +113,11 @@
       <summary>Period shown for Claude Code usage</summary>
       <description>today, or week for the last seven days.</description>
     </key>
+    <key name="expanded-sections" type="as">
+      <default>[]</default>
+      <summary>Menu sections left open</summary>
+      <description>Any of sessions, weekly, extra and projects. The rest show only their title and a summary.</description>
+    </key>
     <key name="activity-enabled" type="b">
       <default>false</default>
       <summary>Show what Claude Code is doing</summary>

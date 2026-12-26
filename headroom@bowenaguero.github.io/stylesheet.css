@@ -143,6 +143,8 @@
   color: #ededed;
 }
 
+.headroom-card-wide { min-width: 393px; }
+
 .headroom-header {
   spacing: 8px;
   padding: 12px 12px 4px 16px;
@@ -191,6 +193,7 @@
 .headroom-icon-button:focus,
 .headroom-message-button:focus,
 .headroom-segment:focus,
+.headroom-section-button:focus,
 .headroom-activity-row:focus,
 .headroom-link:focus {
   box-shadow: 0 0 0 2px #006efe;
@@ -398,10 +401,30 @@
    between them run edge to edge. */
 
 .headroom-details,
-.headroom-local {
+.headroom-section { border-top: 1px solid #2e2e2e; }
+
+.headroom-section-head { padding: 4px 8px; }
+
+.headroom-section-button {
+  padding: 8px;
+  border-radius: 6px;
+  transition-duration: 150ms;
+}
+
+.headroom-section-button:hover { background-color: #1a1a1a; }
+.headroom-section-button:active { background-color: #1f1f1f; }
+
+.headroom-section-control { margin-right: 8px; }
+
+.headroom-section-chevron {
+  icon-size: 12px;
+  margin-left: 6px;
+  color: #a0a0a0;
+}
+
+.headroom-section-body {
   spacing: 8px;
-  padding: 16px;
-  border-top: 1px solid #2e2e2e;
+  padding: 0 16px 16px 16px;
 }
 
 .headroom-section-title {
@@ -414,13 +437,11 @@
   color: #a0a0a0;
 }
 
-.headroom-limits {
-  spacing: 8px;
-}
-
-.headroom-extra-head {
-  margin-top: 8px;
-}
+.headroom-section-meta { font-feature-settings: "tnum"; }
+.headroom-section-meta.headroom-warn,
+.headroom-section-meta.headroom-high { color: #ff9300; }
+.headroom-section-meta.headroom-critical { color: #ff565f; }
+.headroom-section-meta.headroom-section-attention { color: #52a8ff; }
 
 .headroom-limit-row {
   spacing: 12px;
@@ -462,12 +483,11 @@
 /* Open Claude Code sessions */
 
 /* Rows reach past the text on both sides, for the hover color. */
-.headroom-activity {
+.headroom-section-body.headroom-activity {
   spacing: 4px;
-  padding: 16px 8px;
+  padding: 0 8px 12px 8px;
 }
 
-.headroom-activity .headroom-section-title,
 .headroom-activity .headroom-empty { margin: 0 8px; }
 
 .headroom-activity-row {
@@ -619,6 +639,7 @@
 .headroom-light .headroom-message-body,
 .headroom-light .headroom-message-detail,
 .headroom-light .headroom-section-meta,
+.headroom-light .headroom-section-chevron,
 .headroom-light .headroom-limit-name,
 .headroom-light .headroom-local-models,
 .headroom-light .headroom-footer-text,
@@ -633,6 +654,7 @@
 .headroom-light .headroom-icon-button:focus,
 .headroom-light .headroom-message-button:focus,
 .headroom-light .headroom-segment:focus,
+.headroom-light .headroom-section-button:focus,
 .headroom-light .headroom-activity-row:focus,
 .headroom-light .headroom-link:focus { box-shadow: 0 0 0 2px #006bff; }
 
@@ -664,10 +686,13 @@
 
 .headroom-light .headroom-hero-headline.headroom-warn,
 .headroom-light .headroom-hero-headline.headroom-high,
+.headroom-light .headroom-section-meta.headroom-warn,
+.headroom-light .headroom-section-meta.headroom-high,
 .headroom-light .headroom-limit-value.headroom-warn,
 .headroom-light .headroom-limit-value.headroom-high,
 .headroom-light .headroom-message-badge.headroom-tone-warn { color: #aa4d00; }
 .headroom-light .headroom-hero-headline.headroom-critical,
+.headroom-light .headroom-section-meta.headroom-critical,
 .headroom-light .headroom-limit-value.headroom-critical { color: #d8001b; }
 
 .headroom-light .headroom-activity-name,
@@ -675,11 +700,14 @@
 .headroom-light .headroom-activity-context,
 .headroom-light .headroom-activity-idle .headroom-activity-icon,
 .headroom-light .headroom-activity-idle .headroom-activity-state { color: #4d4d4d; }
+.headroom-light .headroom-section-meta.headroom-section-attention,
 .headroom-light .headroom-activity-attention .headroom-activity-icon,
 .headroom-light .headroom-activity-attention .headroom-activity-state { color: #0068d6; }
 
 .headroom-light .headroom-activity-context.headroom-activity-warn { color: #aa4d00; }
+.headroom-light .headroom-section-button:hover,
 .headroom-light .headroom-activity-row:hover { background-color: #f2f2f2; }
+.headroom-light .headroom-section-button:active,
 .headroom-light .headroom-activity-row:active { background-color: #ebebeb; }
 .headroom-light .headroom-status { border-color: #eaeaea; background-color: #fafafa; }
 
@@ -688,7 +716,7 @@
 
 .headroom-light .headroom-message-badge,
 .headroom-light .headroom-details,
-.headroom-light .headroom-local,
+.headroom-light .headroom-section,
 .headroom-light .headroom-segmented,
 .headroom-light .headroom-footer { border-color: #eaeaea; }
 

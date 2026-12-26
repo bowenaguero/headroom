@@ -195,6 +195,19 @@ export function activityRows(sessions, now) {
 }
 
 /**
+ * Sums up the open sessions in a few words, for when the list is closed.
+ *
+ * @param {object[]} rows from activityRows
+ * @returns {{text: string, attention: boolean}}
+ */
+export function sessionsSummary(rows) {
+    const waiting = rows.filter(r => r.kind === 'attention');
+    if (waiting.length)
+        return {text: waiting.length === 1 ? waiting[0].label : `${waiting.length} need you`, attention: true};
+    return {text: rows.length ? `${rows.length} open` : 'None open', attention: false};
+}
+
+/**
  * Picks what the top bar shows, or null for nothing. Done goes away by itself,
  * and like a stop it also goes once the menu has been opened.
  *

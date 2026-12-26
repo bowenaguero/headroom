@@ -7,7 +7,7 @@ import {
     crossedThresholds, dailyBudget, elapsedFraction, forecast, formatAgo, formatCountdown, formatMoney,
     formatMoneyCompact, formatPercent, formatSpendRate, monthHours, monthlyWindow, nextMonthStart, parseCredentials, parseExtraUsage,
     parseResetTime, parseSpend, parseUsage, parseUtilization, pickOrganization, primaryWindow, severity,
-    shouldNotifyReset,
+    shouldNotifyReset, weeklySummary,
 } from '../headroom@bowenaguero.github.io/lib/usage.js';
 
 let failures = 0;
@@ -329,6 +329,15 @@ test('monthly money helpers', () => {
     eq(dailyBudget({used: 5, limit: null}, reset, now), null);
     eq(formatSpendRate(4.2 / 300 * 100 / 24, 300), '+$4.20 a day lately');
     eq([formatSpendRate(0, 300), formatSpendRate(null, 300)], ['Idle lately', '']);
+});
+
+test('weeklySummary names the fullest limit once it runs high', () => {
+    const all = {name: '', percent: 46};
+    const fable = {name: 'Fable', percent: 61};
+    eq(weeklySummary([]), null);
+    eq(weeklySummary([all, fable]), all);
+    eq(weeklySummary([all, fable, {name: 'Opus', percent: 76}]), {name: 'Opus', percent: 76});
+    eq(weeklySummary([{name: '', percent: 80}, {name: 'Opus', percent: 80}]), {name: '', percent: 80});
 });
 
 print(`\n${passes} passed, ${failures} failed`);

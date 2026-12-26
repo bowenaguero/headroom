@@ -17,7 +17,7 @@ and get a heads-up before you run out.
 
 <br>
 
-<img src="docs/menu.png" alt="Headroom's menu open from the top bar: an amber ring showing the current session at 78% used, with the headline that it runs out in about 30 minutes at your current pace and resets in 2 hours 12 minutes, a chart of usage so far this session with a dashed line showing where it is heading, then quieter rows for the weekly limits of all models, Fable and Opus, extra usage spend this month, and Claude Code usage by project for today" width="420">
+<img src="docs/menu.png" alt="Headroom's menu open from the top bar, where Claude Code shows as editing for 1 minute 12 seconds next to an amber ring at 78%: the current session runs out in about 31 minutes at your current pace and resets in 2 hours 12 minutes, with a chart of the session so far, then a closed row for each other section with a summary: 2 sessions open, Opus at 76% of its weekly limit, $12.40 of $50.00 extra usage, and $23.65 of project usage today" width="420">
 
 </div>
 
@@ -28,6 +28,8 @@ and get a heads-up before you run out.
 Claude plans meter your usage in rolling windows: a 5-hour session, a weekly limit, and on some plans separate weekly limits per model. Checking them means opening a browser tab in the middle of your work. Headroom puts the number you care about in the top bar as a small ring that fills and changes color as it climbs. It works out whether you'll run out before the window resets, and tells you before you hit the ceiling, so a limit never takes you by surprise.
 
 It works with the Claude Code login you already have, with nothing to configure.
+
+On a Mac? There's a [macOS version](https://github.com/bowenaguero/headroom-macos) with the same features.
 
 ## Features
 
@@ -42,7 +44,7 @@ Your current session usage (or weekly usage on plans without a 5-hour window, or
 <td width="50%" valign="top">
 
 **Every limit in one menu**<br>
-A large ring for the current session, then bars for the weekly limit, each per-model weekly limit your plan has, and extra usage spend this month. On a plan with only a monthly spend limit, it shows the money left and how much you can spend a day to last the month.
+A large ring for the current session, then a line each for your sessions, weekly limits, extra usage and projects. Click one to open it, with bars for the weekly limit and each per-model limit your plan has. It stays the way you left it. On a plan with only a monthly spend limit, it shows the money left and how much you can spend a day to last the month.
 
 </td>
 </tr>
@@ -147,6 +149,10 @@ Turn on **Week inside the ring** to draw the weekly limit as a second ring insid
 </td>
 </tr>
 </table>
+
+With every section open, the menu looks like this:
+
+<p align="center"><img src="docs/menu-open.png" alt="The menu with every section open: two Claude Code sessions with their context and cache, the weekly limits for all models, Fable and Opus, extra usage spend this month, and Claude Code usage by project for today" width="420"></p>
 
 ## Requirements
 
@@ -275,8 +281,12 @@ Settings are split into three pages: **General** (top bar, menu, shortcuts and u
 | Show Claude activity | Off | Show what Claude Code is doing (see below) |
 | Label and timer | On | Show the activity's name and time in the top bar, not only the animation |
 | Animation | Orbit | Orbit, Burst or Wave |
-| Claude Code usage | On | Show Claude Code tokens and estimated cost from the logs on this computer |
+| Claude Code usage | On | List **Projects** in the menu, with Claude Code tokens and estimated cost from the logs on this computer |
 | Claude Code period | Today | Count Claude Code usage for today or the last 7 days (also a switch in the menu) |
+
+With **Show Claude activity** on, the top bar shows what Claude Code is doing next to the ring:
+
+<p align="center"><img src="docs/activity.png" alt="The top bar in each state, next to the usage ring: thinking, compacting, needs permission, has a question, done, and limit reached" width="310"></p>
 
 <details>
 <summary><b>How adaptive refresh works</b></summary>
@@ -342,7 +352,7 @@ gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom toggle-
 - It also reads Anthropic's public status page (`status.claude.com`) to show problems with Claude Code. No login or anything about you is sent. Turn it off under **Claude Code problems**.
 - It connects to GitHub only when you press **Check for updates** or **Update** in the preferences. Nothing about you or your usage is sent.
 - There is no telemetry, no analytics, and no other network traffic.
-- Claude Code usage is read from the session logs in the Claude Code folder (`projects/`), in place, and only token counts, model names, times and project folder names are kept, in memory. Prompts, replies and code are skipped and never stored or sent. Turn it off under **Usage by project and model**.
+- Claude Code usage is read from the session logs in the Claude Code folder (`projects/`), in place, and only token counts, model names, times and project folder names are kept, in memory. Prompts, replies and code are skipped and never stored or sent. Turn it off under **Claude Code usage**.
 - With **Show Claude activity** on, the session ID, folder, path of its log, last event, tool name, process ID and times of each open Claude Code session are kept in `~/.local/share/headroom/activity`, and deleted when the session ends. Prompts, commands, file contents and replies are never saved.
 - Usage history (percentages and times only) is kept in `~/.cache/headroom/history.json` and never leaves your computer. Delete the file to clear it.
 - Your session key stays in your keyring. Your Claude Code token is read from disk when needed and never copied anywhere.
@@ -390,7 +400,7 @@ Claude Code access tokens expire from time to time, and Headroom deliberately ne
 
 <br>
 
-They only appear when your plan has them. Also check that **Per-model limits** is turned on in the preferences.
+They only appear when your plan has them, under **Weekly limits** in the menu. Click it to open the list. Also check that **Per-model limits** is turned on in the preferences.
 
 </details>
 

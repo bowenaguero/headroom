@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -13,7 +14,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 
-import {activityRows, folderName, panelActivity} from './lib/activity.js';
+import {activityRows, folderName, panelActivity, sessionsSummary} from './lib/activity.js';
 import {ActivityStore, claudeFolder} from './lib/activityStore.js';
 import {UsageClient} from './lib/api.js';
 import {contextNote} from './lib/context.js';
@@ -28,7 +29,7 @@ import {
 import {HistoryStore} from './lib/store.js';
 import {
     crossedThresholds, dailyBudget, elapsedFraction, forecast, formatAgo, formatCountdown,
-    formatMoney, formatMoneyCompact, formatSpendRate, monthHours, monthlyWindow, primaryWindow, severity, shouldNotifyReset,
+    formatMoney, formatMoneyCompact, formatSpendRate, monthHours, monthlyWindow, primaryWindow, severity, shouldNotifyReset, weeklySummary,
 } from './lib/usage.js';
 import {sessionWindow} from './lib/windows.js';
 import {ActivityIcon, IconButton, Meter, Ring, Sparkline} from './lib/widgets.js';
@@ -111,6 +112,78 @@ function followColorScheme(actor) {
 
 function capitalize(s) {
     return s ? s[0].toUpperCase() + s.slice(1) : s;
+}
+
+/**
+ * A part of the menu that opens and closes when its title is clicked. While
+ * closed, the title carries a summary of what is inside.
+ */
+class Section {
+    constructor(title, onToggle) {
+        this.actor = box(true, {style_class: 'headroom-section', visible: false});
+        this._head = box(false, {style_class: 'headroom-section-head'});
+        this._button = new St.Button({style_class: 'headroom-section-button', can_focus: true, x_expand: true});
+        this._button.connect('clicked', onToggle);
+        const line = box(false, {x_expand: true});
+        this._title = label(title, 'headroom-section-title');
+        this._chevron = new St.Icon({style_class: 'headroom-section-chevron', y_align: Clutter.ActorAlign.CENTER});
+        this._meta = label('', 'headroom-section-meta', {x_align: Clutter.ActorAlign.END, x_expand: true});
+        line.add_child(this._title);
+        line.add_child(this._chevron);
+        line.add_child(this._meta);
+        this._button.set_child(line);
+        this._button.add_accessible_state(Atk.StateType.EXPANDABLE);
+        this._head.add_child(this._button);
+        this.actor.add_child(this._head);
+        this.body = box(true, {style_class: 'headroom-section-body'});
+        this.actor.add_child(this.body);
+        this._closed = {text: '', style: ''};
+        this._openText = '';
+        this.setOpen(false);
+    }
+
+    set title(text) {
+        this._title.text = text;
+        this._sync();
+    }
+
+    /** Adds a control next to the title, only there while the section is open. */
+    addControl(actor) {
+        this._control = actor;
+        this._head.add_child(actor);
+        this._sync();
+    }
+
+    setOpen(open) {
+        this._open = open;
+        this.body.visible = open;
+        this._chevron.icon_name = open ? 'go-down-symbolic' : 'go-next-symbolic';
+        if (open)
+            this._button.add_accessible_state(Atk.StateType.EXPANDED);
+        else
+            this._button.remove_accessible_state(Atk.StateType.EXPANDED);
+        this._sync();
+    }
+
+    /**
+     * @param {string} closed summary shown while closed
+     * @param {string} [style] style class for its color
+     * @param {string} [open] text shown while open
+     */
+    setMeta(closed, style = '', open = '') {
+        this._closed = {text: closed, style};
+        this._openText = open;
+        this._sync();
+    }
+
+    _sync() {
+        const {text, style} = this._open ? {text: this._openText, style: ''} : this._closed;
+        this._meta.text = text;
+        this._meta.style_class = `headroom-section-meta ${style}`;
+        this._button.accessible_name = [this._title.text, text].filter(Boolean).join(', ');
+        if (this._control)
+            this._control.visible = this._open;
+    }
 }
 
 /** One project in the Claude Code list: name, share of the cost, cost. */
@@ -229,6 +302,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._busy = false;
         this._scrollPending = 0;
         this._limitRows = new Map();
+        this._sections = new Map();
         this._history = emptyHistory();
         this._historyStore = new HistoryStore();
         this._localScanner = new LocalLogScanner(() => projectDirs(this._settings));
@@ -258,6 +332,8 @@ class HeadroomIndicator extends PanelMenu.Button {
                 this.refresh();
                 if (key === 'claude-config-dir')
                     this._syncActivity();
+            } else if (key === 'expanded-sections') {
+                this._syncSections();
             } else if (key === 'activity-enabled') {
                 this._syncActivity();
             } else if (key.startsWith('activity-')) {
@@ -413,6 +489,24 @@ class HeadroomIndicator extends PanelMenu.Button {
 
     // --- Menu ------------------------------------------------------------
 
+    /** Adds a section to the menu, open if it was left that way. */
+    _section(card, key, title) {
+        const section = new Section(title, () => {
+            const open = this._settings.get_strv('expanded-sections');
+            this._settings.set_strv('expanded-sections',
+                open.includes(key) ? open.filter(k => k !== key) : [...open, key]);
+        });
+        this._sections.set(key, section);
+        card.add_child(section.actor);
+        return section;
+    }
+
+    _syncSections() {
+        const open = this._settings.get_strv('expanded-sections');
+        for (const [key, section] of this._sections)
+            section.setOpen(open.includes(key));
+    }
+
     _buildMenu() {
         this.menu.box.add_style_class_name('headroom-menu');
         followColorScheme(this.menu.box);
@@ -421,6 +515,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         // so it is not styled as an inactive row.
         const card = box(true, {style_class: 'headroom-card', x_expand: true});
         this.menu.box.add_child(card);
+        this._card = card;
 
         // Header
         const header = box(false, {style_class: 'headroom-header'});
@@ -537,32 +632,17 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._buildActivity(card);
 
         // Weekly limits and extra usage.
-        this._details = box(true, {style_class: 'headroom-details'});
-        const weeklyHead = box(false, {style_class: 'headroom-section-head'});
-        weeklyHead.add_child(label('Weekly limits', 'headroom-section-title'));
-        weeklyHead.add_child(new St.Widget({x_expand: true}));
-        this._weeklyReset = label('', 'headroom-section-meta');
-        weeklyHead.add_child(this._weeklyReset);
-        this._details.add_child(weeklyHead);
-        this._limitsBox = box(true, {style_class: 'headroom-limits'});
-        this._details.add_child(this._limitsBox);
-
-        this._extraHead = box(false, {style_class: 'headroom-section-head headroom-extra-head'});
-        this._extraTitle = label('Extra usage', 'headroom-section-title');
-        this._extraHead.add_child(this._extraTitle);
-        this._extraHead.add_child(new St.Widget({x_expand: true}));
-        this._extraReset = label('', 'headroom-section-meta');
-        this._extraHead.add_child(this._extraReset);
-        this._details.add_child(this._extraHead);
+        this._weekly = this._section(card, 'weekly', 'Weekly limits');
+        this._extra = this._section(card, 'extra', 'Extra usage');
         this._extraRow = new LimitRow('This month');
-        this._details.add_child(this._extraRow.actor);
+        this._extra.body.add_child(this._extraRow.actor);
         this._budgetRow = new LimitRow('To last the month');
         this._budgetRow.meter.visible = false;
-        this._details.add_child(this._budgetRow.actor);
-        card.add_child(this._details);
+        this._extra.body.add_child(this._budgetRow.actor);
 
         this._buildLocal(card);
         this._buildActivityOffer(card);
+        this._syncSections();
 
         // Footer
         const footer = box(false, {style_class: 'headroom-footer'});
@@ -584,8 +664,8 @@ class HeadroomIndicator extends PanelMenu.Button {
 
     /** Open Claude Code sessions. */
     _buildActivity(card) {
-        this._activity = box(true, {style_class: 'headroom-details headroom-activity', visible: false});
-        this._activity.add_child(label('Sessions', 'headroom-section-title'));
+        this._activity = this._section(card, 'sessions', 'Sessions');
+        this._activity.body.add_style_class_name('headroom-activity');
         this._activityRows = [];
         for (let i = 0; i < ACTIVITY_ROWS; i++) {
             const row = new ActivityRow(window => {
@@ -595,11 +675,10 @@ class HeadroomIndicator extends PanelMenu.Button {
                 Main.activateWindow(window);
             });
             this._activityRows.push(row);
-            this._activity.add_child(row.actor);
+            this._activity.body.add_child(row.actor);
         }
         this._activityNote = label('', 'headroom-empty');
-        this._activity.add_child(this._activityNote);
-        card.add_child(this._activity);
+        this._activity.body.add_child(this._activityNote);
     }
 
     /** One line at the end of the menu, until activity is on or it is closed. */
@@ -620,11 +699,8 @@ class HeadroomIndicator extends PanelMenu.Button {
 
     /** Claude Code usage read from the logs on this computer. */
     _buildLocal(card) {
-        this._local = box(true, {style_class: 'headroom-local'});
-        const head = box(false, {style_class: 'headroom-section-head'});
-        head.add_child(label('Claude Code', 'headroom-section-title'));
-        head.add_child(new St.Widget({x_expand: true}));
-        const toggle = box(false, {style_class: 'headroom-segmented'});
+        this._local = this._section(card, 'projects', 'Projects');
+        const toggle = box(false, {style_class: 'headroom-segmented headroom-section-control', y_align: Clutter.ActorAlign.CENTER});
         this._rangeButtons = new Map();
         for (const [value, text] of LOCAL_RANGES) {
             const button = new St.Button({style_class: 'headroom-segment', label: text, can_focus: true});
@@ -632,8 +708,7 @@ class HeadroomIndicator extends PanelMenu.Button {
             toggle.add_child(button);
             this._rangeButtons.set(value, button);
         }
-        head.add_child(toggle);
-        this._local.add_child(head);
+        this._local.addControl(toggle);
 
         const summary = box(false, {style_class: 'headroom-local-summary'});
         this._localCost = label('', 'headroom-local-cost');
@@ -643,23 +718,21 @@ class HeadroomIndicator extends PanelMenu.Button {
         summary.add_child(new St.Widget({x_expand: true}));
         this._localTokens = label('', 'headroom-section-meta');
         summary.add_child(this._localTokens);
-        this._local.add_child(summary);
+        this._local.body.add_child(summary);
 
         this._projectRows = [];
         for (let i = 0; i < LOCAL_PROJECTS; i++) {
             const row = new ProjectRow();
             this._projectRows.push(row);
-            this._local.add_child(row.actor);
+            this._local.body.add_child(row.actor);
         }
         this._localMore = label('', 'headroom-local-models');
-        this._local.add_child(this._localMore);
+        this._local.body.add_child(this._localMore);
         this._localModels = label('', 'headroom-local-models');
         this._localModels.clutter_text.ellipsize = Pango.EllipsizeMode.END;
-        this._local.add_child(this._localModels);
+        this._local.body.add_child(this._localModels);
         this._localEmpty = label('', 'headroom-empty');
-        this._local.add_child(this._localEmpty);
-        this._local.visible = false;
-        card.add_child(this._local);
+        this._local.body.add_child(this._localEmpty);
     }
 
     _openPreferences() {
@@ -672,7 +745,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         if (!row) {
             row = new LimitRow(name);
             this._limitRows.set(key, row);
-            this._limitsBox.add_child(row.actor);
+            this._weekly.body.add_child(row.actor);
         }
         return row;
     }
@@ -1050,7 +1123,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         const message = this._messageFor(primary);
         this._message.visible = Boolean(message);
         this._primary.visible = !message;
-        this._details.visible = Boolean(usage) && !message;
+        if (message)
+            this._weekly.actor.visible = this._extra.actor.visible = false;
         if (message) {
             this._messageIcon.icon_name = message.icon;
             this._messageBadge.style_class = `headroom-message-badge headroom-tone-${message.tone ?? 'accent'}`;
@@ -1150,9 +1224,11 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._panelActivity.style_class = `headroom-panel-activity headroom-activity-${top.kind}`;
         }
 
-        this._activity.visible = enabled;
+        this._activity.actor.visible = enabled;
         this._activityOffer.visible = !enabled && this._settings.get_boolean('activity-offer');
         if (enabled) {
+            const summary = sessionsSummary(rows);
+            this._activity.setMeta(summary.text, summary.attention ? 'headroom-section-attention' : '');
             const windows = this.menu.isOpen ? this._windows() : [];
             this._activityRows.forEach((row, i) => {
                 row.actor.visible = i < rows.length;
@@ -1189,10 +1265,10 @@ class HeadroomIndicator extends PanelMenu.Button {
         // Without any Claude Code use this week, there is nothing to show.
         const enabled = this._settings.get_boolean('local-analytics');
         if (!enabled || !ledger || ledger.size === 0) {
-            this._local.visible = false;
+            this._local.actor.visible = false;
             return;
         }
-        this._local.visible = true;
+        this._local.actor.visible = true;
 
         const range = this._settings.get_string('local-analytics-range');
         for (const [value, button] of this._rangeButtons)
@@ -1204,6 +1280,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._localEmpty.text = range === 'today' ? 'No Claude Code use yet today' : 'No Claude Code use this week';
         this._localCost.get_parent().visible = !empty;
         this._localCost.text = formatCost(s.cost);
+        const total = s.cost > 0 ? formatCost(s.cost) : `${formatTokens(s.tokens)} tokens`;
+        this._local.setMeta(range === 'today' ? `${empty ? 'None yet' : total} today` : `${empty ? 'None' : total} in 7 days`);
         this._localCostNote.text = s.unpriced ? 'est. at API prices, some models unpriced' : 'est. at API prices';
         this._localTokens.text = `${formatTokens(s.tokens)} tokens`;
 
@@ -1372,10 +1450,12 @@ class HeadroomIndicator extends PanelMenu.Button {
             ? `${Math.round(Math.max(0, 100 - p))}% left`
             : `${Math.round(p)}%`);
         const seen = new Set();
+        const limits = [];
 
         // Skip the all-models row when the hero already shows the week.
         if (usage.weekly && primary.key !== 'weekly') {
             seen.add('all');
+            limits.push({name: '', percent: usage.weekly.percent});
             this._limitRow('all', 'All models').update({
                 percent: usage.weekly.percent,
                 elapsed: elapsedFraction(usage.weekly.resetsAt, WEEK_HOURS),
@@ -1386,6 +1466,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         if (this._settings.get_boolean('show-models')) {
             for (const m of usage.models) {
                 seen.add(m.key);
+                limits.push({name: m.label, percent: m.percent});
                 this._limitRow(m.key, m.label).update({
                     name: m.label,
                     percent: m.percent,
@@ -1398,38 +1479,44 @@ class HeadroomIndicator extends PanelMenu.Button {
         for (const [key, row] of this._limitRows)
             row.actor.visible = seen.has(key);
 
-        const weeklyVisible = seen.size > 0;
-        this._limitsBox.visible = weeklyVisible;
-        this._limitsBox.get_previous_sibling().visible = weeklyVisible;
+        const tone = percent => (colors && percent >= 75 ? `headroom-${severity(percent)}` : '');
+        this._weekly.actor.visible = limits.length > 0;
         const weeklyReset = usage.weekly?.resetsAt ?? usage.models[0]?.resetsAt ?? null;
-        this._weeklyReset.text = weeklyReset ? `Resets ${this._formatClock(weeklyReset)}` : '';
+        const fullest = weeklySummary(limits);
+        if (fullest) {
+            this._weekly.setMeta([fullest.name, fmt(fullest.percent)].filter(Boolean).join(' '), tone(fullest.percent),
+                weeklyReset ? `Resets ${this._formatClock(weeklyReset)}` : '');
+        }
 
         const extra = usage.extra;
         // On a monthly-only plan the spend is the limit itself, not extra.
         const monthly = primary.key === 'monthly';
-        this._extraTitle.text = monthly ? 'Monthly spend' : 'Extra usage';
-        this._extraReset.text = monthly ? `Resets ${this._formatResetDate(primary.resetsAt)}` : '';
+        this._extra.title = monthly ? 'Monthly spend' : 'Extra usage';
         const budget = monthly ? dailyBudget(extra, primary.resetsAt) : null;
         this._budgetRow.actor.visible = budget !== null;
         if (budget !== null)
             this._budgetRow.update({percent: 0, elapsed: null, text: `${formatMoney(budget, extra.currency)} a day`, colors: false});
-        this._extraHead.visible = Boolean(extra);
-        this._extraRow.actor.visible = Boolean(extra);
+        this._extra.actor.visible = Boolean(extra);
+        // Two amounts need room, kept even while closed so the menu holds its width.
+        if (extra?.limit)
+            this._card.add_style_class_name('headroom-card-wide');
+        else
+            this._card.remove_style_class_name('headroom-card-wide');
         if (extra) {
             const pct = extra.limit ? (extra.used / extra.limit) * 100 : 0;
+            const text = extra.limit
+                ? `${formatMoney(extra.used, extra.currency)} of ${monthly ? formatMoneyCompact(extra.limit, extra.currency) : formatMoney(extra.limit, extra.currency)}`
+                : formatMoney(extra.used, extra.currency);
+            this._extra.setMeta(text, tone(pct), monthly ? `Resets ${this._formatResetDate(primary.resetsAt)}` : '');
             this._extraRow.update({
                 name: monthly ? 'Spent' : 'This month',
                 percent: pct,
                 elapsed: monthly ? elapsedFraction(primary.resetsAt, primary.hours) : null,
-                text: extra.limit
-                    ? `${formatMoney(extra.used, extra.currency)} of ${monthly ? formatMoneyCompact(extra.limit, extra.currency) : formatMoney(extra.limit, extra.currency)}`
-                    : formatMoney(extra.used, extra.currency),
+                text,
                 colors,
             });
             this._extraRow.meter.visible = Boolean(extra.limit);
         }
-
-        this._details.visible = weeklyVisible || Boolean(extra);
     }
 
     _playOpenAnimation() {
