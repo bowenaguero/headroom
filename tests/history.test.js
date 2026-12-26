@@ -214,9 +214,9 @@ test('formatRate', () => {
     eq(formatRate(null), '');
     eq(formatRate(0), 'Idle lately');
     eq(formatRate(0.01), 'Idle lately');
-    eq(formatRate(4.26), '+4.3% per hour lately');
-    eq(formatRate(18.4), '+18% per hour lately');
-    eq(formatRate(0.5, 'day'), '+12% per day lately');
+    eq(formatRate(4.26), 'Using 4.3% per hour');
+    eq(formatRate(18.4), 'Using 18% per hour');
+    eq(formatRate(0.5, 'day'), 'Using 12% per day');
 });
 
 test('windowRate measures a month over a day, not half an hour', () => {

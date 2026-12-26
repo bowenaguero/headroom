@@ -17,7 +17,7 @@ and get a heads-up before you run out.
 
 <br>
 
-<img src="docs/menu.png" alt="Headroom's menu open from the top bar, where Claude Code shows as editing for 1 minute 12 seconds next to an amber ring at 78%: the current session runs out in about 31 minutes at your current pace and resets in 2 hours 12 minutes, with a chart of the session so far, then a closed row for each other section with a summary: 2 sessions open, Opus at 76% of its weekly limit, $12.40 of $50.00 extra usage, and $23.65 of project usage today" width="420">
+<img src="docs/menu.png" alt="Headroom's menu open from the top bar, where Claude Code shows as editing for 1 minute 12 seconds next to an amber ring at 78%: the 5-hour limit runs out in about 31 minutes at your current pace and resets in 2 hours 12 minutes, with a chart of the session so far, then a closed row for each other section: 2 sessions open, one of them editing in web-app, Opus at 76% of its weekly limit, $12.40 of $50 extra usage, and 22.1M tokens used today" width="376">
 
 </div>
 
@@ -44,7 +44,7 @@ Your current session usage (or weekly usage on plans without a 5-hour window, or
 <td width="50%" valign="top">
 
 **Every limit in one menu**<br>
-A large ring for the current session, then a line each for your sessions, weekly limits, extra usage and projects. Click one to open it, with bars for the weekly limit and each per-model limit your plan has. It stays the way you left it. On a plan with only a monthly spend limit, it shows the money left and how much you can spend a day to last the month.
+A large ring for the current session, then a line each for your sessions, weekly limit, extra usage and tokens used. Click one to open it, with bars for the weekly limit and each per-model limit your plan has. It stays the way you left it. On a plan with only a monthly spend limit, it shows the money left and how much you can spend a day to last the month.
 
 </td>
 </tr>
@@ -66,7 +66,7 @@ Every window shows when it resets, like *Resets in 1h 30m* or *Resets Wed 23:45*
 <td valign="top">
 
 **Usage history**<br>
-A small chart of your current session (or week) so far, with your recent rate, like *+12% per hour lately*, and a dashed line showing where you're heading. Readings are kept on your computer only.
+A small chart of your current session (or week) so far, with your recent rate, like *Using 12% per hour*, and a dashed line showing where you're heading. Readings are kept on your computer only.
 
 </td>
 <td valign="top">
@@ -152,7 +152,7 @@ Turn on **Week inside the ring** to draw the weekly limit as a second ring insid
 
 With every section open, the menu looks like this:
 
-<p align="center"><img src="docs/menu-open.png" alt="The menu with every section open: two Claude Code sessions with their context and cache, the weekly limits for all models, Fable and Opus, extra usage spend this month, and Claude Code usage by project for today" width="420"></p>
+<p align="center"><img src="docs/menu-open.png" alt="The menu with every section open: two Claude Code sessions with their context and cache, the weekly limits for all models, Fable and Opus, extra usage spent this month, and today's tokens by project" width="376"></p>
 
 ## Requirements
 
@@ -281,7 +281,7 @@ Settings are split into three pages: **General** (top bar, menu, shortcuts and u
 | Show Claude activity | Off | Show what Claude Code is doing (see below) |
 | Label and timer | On | Show the activity's name and time in the top bar, not only the animation |
 | Animation | Orbit | Orbit, Burst or Wave |
-| Claude Code usage | On | List **Projects** in the menu, with Claude Code tokens and estimated cost from the logs on this computer |
+| Claude Code usage | On | Show **Tokens used** in the menu, by project, with an estimated cost, from the logs on this computer |
 | Claude Code period | Today | Count Claude Code usage for today or the last 7 days (also a switch in the menu) |
 
 With **Show Claude activity** on, the top bar shows what Claude Code is doing next to the ring:
@@ -400,7 +400,7 @@ Claude Code access tokens expire from time to time, and Headroom deliberately ne
 
 <br>
 
-They only appear when your plan has them, under **Weekly limits** in the menu. Click it to open the list. Also check that **Per-model limits** is turned on in the preferences.
+They only appear when your plan has them, under **Weekly limit** in the menu. Click it to open the list. Also check that **Per-model limits** is turned on in the preferences.
 
 </details>
 

@@ -327,7 +327,7 @@ test('monthly money helpers', () => {
     eq(dailyBudget(extra, reset, new Date(reset.getTime() - 3600e3)).toFixed(2), '281.98');
     eq(dailyBudget({used: 300, limit: 300}, reset, now), null);
     eq(dailyBudget({used: 5, limit: null}, reset, now), null);
-    eq(formatSpendRate(4.2 / 300 * 100 / 24, 300), '+$4.20 a day lately');
+    eq(formatSpendRate(4.2 / 300 * 100 / 24, 300), 'Spending $4.20 a day');
     eq([formatSpendRate(0, 300), formatSpendRate(null, 300)], ['Idle lately', '']);
 });
 
