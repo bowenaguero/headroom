@@ -585,7 +585,7 @@ class HeadroomIndicator extends PanelMenu.Button {
     /** Open Claude Code sessions. */
     _buildActivity(card) {
         this._activity = box(true, {style_class: 'headroom-details headroom-activity', visible: false});
-        this._activity.add_child(label('Right now', 'headroom-section-title'));
+        this._activity.add_child(label('Sessions', 'headroom-section-title'));
         this._activityRows = [];
         for (let i = 0; i < ACTIVITY_ROWS; i++) {
             const row = new ActivityRow(window => {
