@@ -17,7 +17,7 @@ and get a heads-up before you run out.
 
 <br>
 
-<img src="docs/menu.png" alt="Headroom's menu open from the top bar: an amber ring showing the current session at 78% used, with the headline that it runs out in about 30 minutes at your current pace and resets in 2 hours 12 minutes, a chart of usage so far this session with a dashed line showing where it is heading, then quieter rows for the weekly limits of all models, Fable and Opus, extra usage spend this month, and Claude Code usage by project for today" width="420">
+<img src="docs/menu.png" alt="Headroom's menu open from the top bar, where Claude Code shows as editing for 1 minute 12 seconds next to an amber ring at 78%: the current session runs out in about 31 minutes at your current pace and resets in 2 hours 12 minutes, with a chart of the session so far, two open Claude Code sessions with their context and cache, the weekly limits for all models, Fable and Opus, extra usage spend this month, and Claude Code usage by project for today" width="420">
 
 </div>
 
@@ -28,6 +28,8 @@ and get a heads-up before you run out.
 Claude plans meter your usage in rolling windows: a 5-hour session, a weekly limit, and on some plans separate weekly limits per model. Checking them means opening a browser tab in the middle of your work. Headroom puts the number you care about in the top bar as a small ring that fills and changes color as it climbs. It works out whether you'll run out before the window resets, and tells you before you hit the ceiling, so a limit never takes you by surprise.
 
 It works with the Claude Code login you already have, with nothing to configure.
+
+On a Mac? There's a [macOS version](https://github.com/bowenaguero/headroom-macos) with the same features.
 
 ## Features
 
@@ -278,6 +280,10 @@ Settings are split into three pages: **General** (top bar, menu, shortcuts and u
 | Claude Code usage | On | Show Claude Code tokens and estimated cost from the logs on this computer |
 | Claude Code period | Today | Count Claude Code usage for today or the last 7 days (also a switch in the menu) |
 
+With **Show Claude activity** on, the top bar shows what Claude Code is doing next to the ring:
+
+<p align="center"><img src="docs/activity.png" alt="The top bar in each state, next to the usage ring: thinking, compacting, needs permission, has a question, done, and limit reached" width="310"></p>
+
 <details>
 <summary><b>How adaptive refresh works</b></summary>
 
@@ -342,7 +348,7 @@ gsettings --schemadir "$SCHEMAS" set org.gnome.shell.extensions.headroom toggle-
 - It also reads Anthropic's public status page (`status.claude.com`) to show problems with Claude Code. No login or anything about you is sent. Turn it off under **Claude Code problems**.
 - It connects to GitHub only when you press **Check for updates** or **Update** in the preferences. Nothing about you or your usage is sent.
 - There is no telemetry, no analytics, and no other network traffic.
-- Claude Code usage is read from the session logs in the Claude Code folder (`projects/`), in place, and only token counts, model names, times and project folder names are kept, in memory. Prompts, replies and code are skipped and never stored or sent. Turn it off under **Usage by project and model**.
+- Claude Code usage is read from the session logs in the Claude Code folder (`projects/`), in place, and only token counts, model names, times and project folder names are kept, in memory. Prompts, replies and code are skipped and never stored or sent. Turn it off under **Claude Code usage**.
 - With **Show Claude activity** on, the session ID, folder, path of its log, last event, tool name, process ID and times of each open Claude Code session are kept in `~/.local/share/headroom/activity`, and deleted when the session ends. Prompts, commands, file contents and replies are never saved.
 - Usage history (percentages and times only) is kept in `~/.cache/headroom/history.json` and never leaves your computer. Delete the file to clear it.
 - Your session key stays in your keyring. Your Claude Code token is read from disk when needed and never copied anywhere.
