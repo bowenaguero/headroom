@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/bowenaguero/headroom/compare/v0.6.1...v0.7.0) (2026-12-28)
+
+
+### Added
+
+* **menu:** replace the expandable sections with one page and a details page ([#36](https://github.com/bowenaguero/headroom/issues/36)) ([8c143b4](https://github.com/bowenaguero/headroom/commit/8c143b4e6c9c7a3a01eed790af8cc56abba37fd9))
+
 ## [0.6.1](https://github.com/bowenaguero/headroom/compare/v0.6.0...v0.6.1) (2026-12-28)
 
 
