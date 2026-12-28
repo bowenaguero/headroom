@@ -1102,11 +1102,11 @@ class HeadroomIndicator extends PanelMenu.Button {
         return GLib.DateTime.new_from_unix_local(Math.floor(date.getTime() / 1000)).format('%a');
     }
 
-    /** A reset date such as "Jan 1", with the time unless it is local midnight. */
-    _formatResetDate(date) {
+    /** A reset date such as "Jan 1", with the time unless it is local midnight or `time` is false. */
+    _formatResetDate(date, time = true) {
         const dt = GLib.DateTime.new_from_unix_local(Math.floor(date.getTime() / 1000));
         const day = dt.format('%b %-d');
-        if (dt.get_hour() === 0 && dt.get_minute() === 0)
+        if (!time || (dt.get_hour() === 0 && dt.get_minute() === 0))
             return day;
         const h24 = this._interface.get_string('clock-format') === '24h';
         return `${day}, ${dt.format(h24 ? '%H:%M' : '%-l:%M %p')}`;
@@ -1410,9 +1410,10 @@ class HeadroomIndicator extends PanelMenu.Button {
         if (primary.key === 'monthly') {
             const {used, limit, currency} = this._result.usage.extra;
             const left = formatMoneyCompact(Math.max(0, limit - used), currency);
-            const resets = this._formatResetDate(primary.resetsAt);
+            // Without the time, which doesn't always fit here. The spend section has it.
+            const resets = this._formatResetDate(primary.resetsAt, false);
             if (state === 'limited') {
-                detail = `Resets ${resets}`;
+                detail = `Resets ${this._formatResetDate(primary.resetsAt)}`;
             } else if (runsOut) {
                 pace = `${left} left, resets ${resets}`;
             } else {
