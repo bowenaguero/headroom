@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.1](https://github.com/bowenaguero/headroom/compare/v0.6.0...v0.6.1) (2026-12-28)
+
+
+### Fixed
+
+* **menu:** keep the monthly limit's reset line short ([#34](https://github.com/bowenaguero/headroom/issues/34)) ([63f088f](https://github.com/bowenaguero/headroom/commit/63f088f0a2bf7162e45362e394b6fe75014838ea))
+
 ## [0.6.0](https://github.com/bowenaguero/headroom/compare/v0.5.1...v0.6.0) (2026-12-26)
 
 
