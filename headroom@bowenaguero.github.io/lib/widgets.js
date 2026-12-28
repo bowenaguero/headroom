@@ -291,6 +291,14 @@ export const Meter = GObject.registerClass({
         this._resize();
     }
 
+    /** Changes the width, in unscaled pixels. */
+    setWidth(width) {
+        if (width === this._baseWidth)
+            return;
+        this._baseWidth = width;
+        this._resize();
+    }
+
     /** Sizes everything for the display's scale; the stylesheet does this on its own. */
     _resize() {
         const scale = scaleFactor();

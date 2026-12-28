@@ -195,23 +195,6 @@ export function activityRows(sessions, now) {
 }
 
 /**
- * Sums up the open sessions: what the first is doing and where, and a count.
- *
- * @param {object[]} rows from activityRows
- * @returns {{detail: string, text: string, attention: boolean}}
- */
-export function sessionsSummary(rows) {
-    const waiting = rows.filter(r => r.kind === 'attention');
-    if (waiting.length === 1)
-        return {detail: `in ${waiting[0].name}`, text: waiting[0].label, attention: true};
-    if (waiting.length)
-        return {detail: '', text: `${waiting.length} need you`, attention: true};
-    const busy = rows.find(r => r.kind === 'working');
-    const detail = busy ? `${busy.label.toLowerCase()} in ${busy.name}` : '';
-    return {detail, text: rows.length ? `${rows.length} open` : 'None open', attention: false};
-}
-
-/**
  * Picks what the top bar shows, or null for nothing. Done goes away by itself,
  * and like a stop it also goes once the menu has been opened.
  *

@@ -524,16 +524,34 @@ export function formatAgo(date, now = new Date()) {
     return `${Math.floor(hours / 24)} d ago`;
 }
 
+// An average over the first stretch of a week says little about the rest of it,
+// so a weekly limit is not said to run out before this much of it is used.
+const WEEKLY_FORECAST_FROM = 50;
+
 /**
- * The one limit to name when the weekly list is closed: the fullest once it
- * runs high, since that is the one to know about, and the first until then.
+ * The one weekly limit to show in the menu: the one that runs out first if any
+ * does before it resets, else the fullest once it runs high, else the first.
  *
- * @param {Array<{name: string, percent: number}>} limits limits in menu order
- * @returns {{name: string, percent: number}|null}
+ * @param {Array<{name: string, percent: number, resetsAt: Date|null}>} limits limits in menu order
+ * @param {Date} [now] current time, for tests
+ * @returns {{name: string, percent: number, resetsAt: Date|null, runsOutAt: Date|null}|null}
+ *   `runsOutAt` is when it runs out at the week's average rate, now if it
+ *   already has, or null when it lasts until the reset
  */
-export function weeklySummary(limits) {
+export function tightestWeekly(limits, now = new Date()) {
     if (!limits.length)
         return null;
-    const fullest = limits.reduce((a, b) => (b.percent > a.percent ? b : a));
-    return fullest.percent >= 75 ? fullest : limits[0];
+    const rated = limits.map(limit => {
+        let runsOutAt = null;
+        if (limit.percent >= 100)
+            runsOutAt = now;
+        else if (limit.percent >= WEEKLY_FORECAST_FROM)
+            runsOutAt = forecast(limit, WEEK_HOURS, now)?.hitsLimitAt ?? null;
+        return {...limit, runsOutAt};
+    });
+    const short = rated.filter(l => l.runsOutAt);
+    if (short.length)
+        return short.reduce((a, b) => (b.runsOutAt < a.runsOutAt ? b : a));
+    const fullest = rated.reduce((a, b) => (b.percent > a.percent ? b : a));
+    return fullest.percent >= 75 ? fullest : rated[0];
 }
