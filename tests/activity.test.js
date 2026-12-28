@@ -5,7 +5,7 @@ import System from 'system';
 
 import {
     MOTIONS, MOTION_SECONDS, THINKING_WORDS, activityRows, addHooks, describe, folderName, formatElapsed,
-    hookCommand, hookEvents, motionFrame, oldestVersion, panelActivity, parseSession, removeHooks, sessionsSummary, stillFrame,
+    hookCommand, hookEvents, motionFrame, oldestVersion, panelActivity, parseSession, removeHooks, stillFrame,
 } from '../headroom@bowenaguero.github.io/lib/activity.js';
 
 let failures = 0;
@@ -124,17 +124,6 @@ test('activityRows tells folders of the same name apart', () => {
         session('Stop', {id: '3', cwd: '/x/other'}), session('Stop', {id: '4', cwd: '/x/other'}),
     ], NOW);
     eq(rows.map(r => r.name), ['work/app', 'tmp/app', 'other', 'other']);
-});
-
-test('sessionsSummary counts sessions, and says when one is waiting', () => {
-    const sum = sessions => sessionsSummary(activityRows(sessions, NOW));
-    const ask = id => session('PermissionRequest', {id, tool: 'Bash', at: NOW - 20});
-    eq(sum([]), {detail: '', text: 'None open', attention: false});
-    eq(sum([session('Stop', {id: 'a'}), session('SessionStart', {id: 'b'})]), {detail: '', text: '2 open', attention: false});
-    eq(sum([session('Stop', {id: 'a'}), ask('b')]), {detail: 'in headroom', text: 'Needs permission', attention: true});
-    eq(sum([session('Stop', {id: 'a'}), session('PreToolUse', {id: 'b', cwd: '/w/site', tool: 'Edit'})]),
-        {detail: 'editing in site', text: '2 open', attention: false});
-    eq(sum([ask('a'), ask('b')]), {detail: '', text: '2 need you', attention: true});
 });
 
 test('panelActivity lets go of what is over or has been seen', () => {

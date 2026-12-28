@@ -12,16 +12,15 @@
  *
  *                      dark      light
  *   background-100     #000000   #ffffff   menu
- *   (between)          #111111   #f7f7f7   open section
- *   gray-100           #1a1a1a   #f2f2f2   hover, selected
- *   gray-200           #1f1f1f   #ebebeb   tracks, badge, pressed
+ *   gray-100           #1a1a1a   #f2f2f2   hover
+ *   gray-200           #1f1f1f   #ebebeb   tracks, selected, pressed
  *   gray-400           #2e2e2e   #eaeaea   borders
  *   gray-700           #8f8f8f   #8f8f8f   secondary bars
  *   gray-900           #a0a0a0   #4d4d4d   secondary text
  *   gray-1000          #ededed   #171717   primary text, fills
- *   blue-700           #006efe   #006bff   focus, on pace
+ *   blue-700           #006efe   #006bff   focus
  *   blue-900           #52a8ff   #0068d6   Claude needs you
- *   green-700          #00ac3a   #28a948   plenty left
+ *   green-700          #00ac3a   #28a948   the limit lasts
  *   amber-100          #2a1700   #fff6de   note background
  *   amber-400          #5b3000   #ffdc73   note border
  *   amber-700          #ffae00   #ffae00   warning fill
@@ -136,7 +135,7 @@
 }
 
 .headroom-card {
-  min-width: 360px;
+  width: 360px;
   /* Unquoted, because St rejects a list with more than one quoted name. */
   font-family: Geist, Adwaita Sans, Cantarell, sans-serif;
   font-size: 0.95em;
@@ -153,18 +152,18 @@
   letter-spacing: -0.28px;
 }
 
-.headroom-version {
+/* Secondary words, wherever they are. */
+.headroom-meta {
   font-size: 0.86em;
+  font-feature-settings: "tnum";
   color: #a0a0a0;
 }
 
-.headroom-pill {
-  font-size: 0.86em;
-  font-weight: 500;
-  padding: 1px 8px;
-  border-radius: 99px;
-  color: #ededed;
-  background-color: #1f1f1f;
+/* Between blocks, in line with the text. */
+.headroom-rule {
+  height: 1px;
+  margin: 0 16px;
+  background-color: #2e2e2e;
 }
 
 .headroom-icon-button {
@@ -191,7 +190,7 @@
 .headroom-icon-button:focus,
 .headroom-message-button:focus,
 .headroom-segment:focus,
-.headroom-section-button:focus,
+.headroom-more:focus,
 .headroom-activity-row:focus,
 .headroom-link:focus {
   box-shadow: 0 0 0 2px #006efe;
@@ -307,10 +306,8 @@
   width: 8px;
   height: 8px;
   border-radius: 99px;
+  background-color: #00ac3a;
 }
-
-.headroom-pace-cool { background-color: #00ac3a; }
-.headroom-pace-steady { background-color: #006efe; }
 
 /* History: part of the hero, so no section title, just a caption. */
 
@@ -395,70 +392,29 @@
   background-color: #cccccc;
 }
 
-/* Sections: sessions, weekly limit, extra usage, tokens. Space sets them
-   apart, and an open one sits on a quiet panel of its own. */
+/* The limits besides the hero's */
 
-.headroom-details { border-top: 1px solid #2e2e2e; }
+.headroom-limits { spacing: 10px; }
 
-.headroom-section {
-  margin: 0 8px 4px 8px;
-  border-radius: 8px;
-  transition-duration: 250ms;
-}
+.headroom-limit-row { spacing: 12px; }
 
-.headroom-section-open { background-color: #111111; }
-
-.headroom-section-button {
-  padding: 11px 8px;
-  border-radius: 8px;
-  transition-duration: 150ms;
-}
-
-.headroom-section-button:hover { background-color: #1a1a1a; }
-.headroom-section-button:active { background-color: #1f1f1f; }
-
-.headroom-section-line { spacing: 8px; }
-
-.headroom-section-chevron {
-  icon-size: 12px;
-  color: #a0a0a0;
-}
-
-.headroom-section-body {
-  spacing: 8px;
-  padding: 4px 8px 12px 8px;
-}
-
-.headroom-section-rows { spacing: 8px; }
-
-/* The same width for all, so the words after them line up. */
-.headroom-section-title {
-  min-width: 84px;
-  font-weight: 500;
-}
-
-.headroom-section-value { font-feature-settings: "tnum"; }
-
-.headroom-section-meta {
-  font-size: 0.86em;
-  color: #a0a0a0;
-}
-
-.headroom-section-meta { font-feature-settings: "tnum"; }
-.headroom-section-value.headroom-warn,
-.headroom-section-value.headroom-high { color: #ff9300; }
-.headroom-section-value.headroom-critical { color: #ff565f; }
-.headroom-section-value.headroom-section-attention { color: #52a8ff; }
-
-.headroom-limit-row {
-  spacing: 12px;
-}
-
+/* The same width for all, so the meters line up. */
 .headroom-limit-name {
-  min-width: 84px;
+  width: 92px;
   font-size: 0.93em;
+}
+
+.headroom-limit-noted { spacing: 4px; }
+
+/* In line with the meter it explains. */
+.headroom-limit-note {
+  padding-left: 104px;
+  font-size: 0.86em;
+  font-feature-settings: "tnum";
   color: #a0a0a0;
 }
+
+.headroom-limit-note.headroom-warning { color: #ff9300; }
 
 .headroom-limit-value {
   font-size: 0.93em;
@@ -490,12 +446,12 @@
 /* Open Claude Code sessions */
 
 /* Rows reach past the text on both sides, for the hover color. */
-.headroom-section-body.headroom-activity {
-  spacing: 4px;
-  padding: 0 0 8px 0;
+.headroom-activity {
+  spacing: 2px;
+  padding: 8px;
 }
 
-.headroom-activity .headroom-empty { margin: 0 8px; }
+.headroom-activity .headroom-empty { padding: 4px 8px; }
 
 .headroom-activity-row {
   padding: 4px 8px;
@@ -510,24 +466,20 @@
 
 /* In line with the folder's name. */
 .headroom-activity-note {
-  spacing: 4px;
   padding-left: 24px;
-}
-
-.headroom-activity-context {
   font-size: 0.86em;
   font-feature-settings: "tnum";
-  color: #a0a0a0;
+  color: #ff9300;
 }
-
-.headroom-activity-context.headroom-activity-warn { color: #ff9300; }
 
 .headroom-activity-name {
   font-size: 0.93em;
-  color: #a0a0a0;
+  font-weight: 500;
 }
 
 .headroom-activity-state { font-size: 0.93em; }
+
+.headroom-activity-clock { min-width: 48px; }
 
 .headroom-activity-time {
   font-size: 0.86em;
@@ -546,6 +498,48 @@
 }
 
 .headroom-activity-offer-title { font-size: 0.93em; }
+
+/* The line that leads to the details page */
+
+.headroom-more {
+  margin: 4px 8px;
+  padding: 8px;
+  border-radius: 6px;
+  transition-duration: 150ms;
+}
+
+.headroom-more:hover { background-color: #1a1a1a; }
+.headroom-more:active { background-color: #1f1f1f; }
+
+.headroom-more-line { spacing: 8px; }
+.headroom-more-text { font-size: 0.93em; }
+
+.headroom-more-chevron {
+  icon-size: 12px;
+  color: #a0a0a0;
+}
+
+/* The details page */
+
+.headroom-details-header {
+  spacing: 4px;
+  padding: 12px 12px 4px 8px;
+}
+
+.headroom-group-body {
+  spacing: 10px;
+  padding: 12px 16px 14px 16px;
+}
+
+.headroom-group-title { font-size: 0.93em; font-weight: 600; }
+
+.headroom-rows { spacing: 10px; }
+
+.headroom-models {
+  spacing: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #2e2e2e;
+}
 
 /* Claude Code usage from local logs */
 
@@ -569,12 +563,6 @@
 .headroom-segment-active {
   color: #ededed;
   background-color: #1f1f1f;
-}
-
-.headroom-local-last { spacing: 8px; }
-
-.headroom-local-name {
-  width: 96px;
 }
 
 .headroom-local-fill { background-color: #8f8f8f; }
@@ -620,7 +608,7 @@
 
 .headroom-light .headroom-card { color: #171717; }
 
-.headroom-light .headroom-version,
+.headroom-light .headroom-meta,
 .headroom-light .headroom-hero-unit,
 .headroom-light .headroom-hero-name,
 .headroom-light .headroom-hero-detail,
@@ -629,14 +617,11 @@
 .headroom-light .headroom-message-badge,
 .headroom-light .headroom-message-body,
 .headroom-light .headroom-message-detail,
-.headroom-light .headroom-section-meta,
-.headroom-light .headroom-section-chevron,
-.headroom-light .headroom-limit-name,
+.headroom-light .headroom-more-chevron,
+.headroom-light .headroom-limit-note,
 .headroom-light .headroom-footer-text,
 .headroom-light .headroom-icon-button,
 .headroom-light .headroom-segment { color: #4d4d4d; }
-
-.headroom-light .headroom-pill { color: #171717; background-color: #ebebeb; }
 
 .headroom-light .headroom-icon-button:hover { color: #171717; background-color: #f2f2f2; }
 .headroom-light .headroom-icon-button:active { color: #171717; background-color: #ebebeb; }
@@ -644,7 +629,7 @@
 .headroom-light .headroom-icon-button:focus,
 .headroom-light .headroom-message-button:focus,
 .headroom-light .headroom-segment:focus,
-.headroom-light .headroom-section-button:focus,
+.headroom-light .headroom-more:focus,
 .headroom-light .headroom-activity-row:focus,
 .headroom-light .headroom-link:focus { box-shadow: 0 0 0 2px #006bff; }
 
@@ -676,36 +661,31 @@
 
 .headroom-light .headroom-hero-headline.headroom-warn,
 .headroom-light .headroom-hero-headline.headroom-high,
-.headroom-light .headroom-section-value.headroom-warn,
-.headroom-light .headroom-section-value.headroom-high,
 .headroom-light .headroom-limit-value.headroom-warn,
 .headroom-light .headroom-limit-value.headroom-high,
 .headroom-light .headroom-message-badge.headroom-tone-warn { color: #aa4d00; }
 .headroom-light .headroom-hero-headline.headroom-critical,
-.headroom-light .headroom-section-value.headroom-critical,
 .headroom-light .headroom-limit-value.headroom-critical { color: #d8001b; }
 
-.headroom-light .headroom-activity-name,
 .headroom-light .headroom-activity-time,
-.headroom-light .headroom-activity-context,
 .headroom-light .headroom-activity-idle .headroom-activity-icon,
 .headroom-light .headroom-activity-idle .headroom-activity-state { color: #4d4d4d; }
-.headroom-light .headroom-section-value.headroom-section-attention,
 .headroom-light .headroom-activity-attention .headroom-activity-icon,
 .headroom-light .headroom-activity-attention .headroom-activity-state { color: #0068d6; }
 
-.headroom-light .headroom-activity-context.headroom-activity-warn { color: #aa4d00; }
-.headroom-light .headroom-section-button:hover,
+.headroom-light .headroom-limit-note.headroom-warning,
+.headroom-light .headroom-activity-note { color: #aa4d00; }
+.headroom-light .headroom-more:hover,
 .headroom-light .headroom-activity-row:hover { background-color: #f2f2f2; }
-.headroom-light .headroom-section-button:active,
+.headroom-light .headroom-more:active,
 .headroom-light .headroom-activity-row:active { background-color: #ebebeb; }
 .headroom-light .headroom-status { border-color: #eaeaea; background-color: #fafafa; }
 
-.headroom-light .headroom-pace-cool { background-color: #28a948; }
-.headroom-light .headroom-pace-steady { background-color: #006bff; }
+.headroom-light .headroom-pace-dot { background-color: #28a948; }
+.headroom-light .headroom-rule { background-color: #eaeaea; }
 
 .headroom-light .headroom-message-badge,
-.headroom-light .headroom-details,
+.headroom-light .headroom-models,
 .headroom-light .headroom-segmented { border-color: #eaeaea; }
 
 .headroom-light .headroom-message-button { color: #ffffff; background-color: #171717; }
@@ -723,6 +703,5 @@
 .headroom-light .headroom-segment:hover { color: #171717; }
 .headroom-light .headroom-segment-active { color: #171717; background-color: #ebebeb; }
 
-.headroom-light .headroom-section-open { background-color: #f7f7f7; }
 .headroom-light .headroom-link { color: #171717; }
 .headroom-light .headroom-link:hover { background-color: #ebebeb; }

@@ -7,7 +7,7 @@ import {
     crossedThresholds, dailyBudget, elapsedFraction, forecast, formatAgo, formatCountdown, formatMoney,
     formatMoneyCompact, formatPercent, formatSpendRate, monthHours, monthlyWindow, nextMonthStart, parseCredentials, parseExtraUsage,
     parseResetTime, parseSpend, parseUsage, parseUtilization, pickOrganization, primaryWindow, severity,
-    shouldNotifyReset, weeklySummary,
+    shouldNotifyReset, tightestWeekly,
 } from '../headroom@bowenaguero.github.io/lib/usage.js';
 
 let failures = 0;
@@ -331,13 +331,24 @@ test('monthly money helpers', () => {
     eq([formatSpendRate(0, 300), formatSpendRate(null, 300)], ['Idle lately', '']);
 });
 
-test('weeklySummary names the fullest limit once it runs high', () => {
-    const all = {name: '', percent: 46};
-    const fable = {name: 'Fable', percent: 61};
-    eq(weeklySummary([]), null);
-    eq(weeklySummary([all, fable]), all);
-    eq(weeklySummary([all, fable, {name: 'Opus', percent: 76}]), {name: 'Opus', percent: 76});
-    eq(weeklySummary([{name: '', percent: 80}, {name: 'Opus', percent: 80}]), {name: '', percent: 80});
+test('tightestWeekly shows the limit that runs out first, else the fullest or the total', () => {
+    const now = new Date('2026-12-26T00:00:00Z');
+    // Half the week has passed.
+    const resetsAt = new Date(now.getTime() + 84 * 3600e3);
+    const limit = (name, percent, at = resetsAt) => ({name, percent, resetsAt: at});
+    const find = (...limits) => {
+        const l = tightestWeekly(limits, now);
+        return l && [l.name, Boolean(l.runsOutAt)];
+    };
+    eq(find(), null);
+    eq(find(limit('All', 46), limit('Opus', 50)), ['All', false], 'at or under pace');
+    eq(find(limit('All', 60), limit('Opus', 76)), ['Opus', true]);
+    eq(find(limit('All', 100), limit('Opus', 90)), ['All', true], 'already reached');
+    eq(find(limit('All', 40), limit('Opus', 90, null)), ['Opus', false], 'high, with no reset time');
+    // 80% halfway: the rest takes a quarter as long as it took so far.
+    eq(tightestWeekly([limit('Opus', 80)], now).runsOutAt.toISOString(), '2026-12-26T21:00:00.000Z');
+    // Early in the week the average says little.
+    eq(find(limit('All', 40, new Date(now.getTime() + 150 * 3600e3))), ['All', false], 'too early');
 });
 
 print(`\n${passes} passed, ${failures} failed`);
