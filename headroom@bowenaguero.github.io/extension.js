@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 
+import Atk from 'gi://Atk';
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
@@ -64,8 +65,10 @@ const ACTIVITY_TICK_SECONDS = 1;
 const ACTIVITY_CHECK_SECONDS = 15;
 const MENU_SHORTCUT_KEY = 'toggle-menu-shortcut';
 
-// How long the menu takes to fade between its pages.
-const PAGE_MS = 150;
+// The menu opens on the first of these that has something to show.
+const TABS = ['sessions', 'limits', 'tokens'];
+// How long the menu takes to fade between them.
+const TAB_MS = 150;
 // How many models to list under the projects.
 const LOCAL_MODELS = 3;
 // A chart whose first reading is this far into the window says when it began.
@@ -126,28 +129,52 @@ function rule() {
     return new St.Widget({style_class: 'headroom-rule', x_expand: true});
 }
 
-/** A titled part of the details page, with a few words or a control beside the title. */
-class DetailGroup {
-    constructor(title, aside = null) {
-        this.actor = box(true, {style_class: 'headroom-group', visible: false});
-        this._rule = rule();
-        this.actor.add_child(this._rule);
-        this.body = box(true, {style_class: 'headroom-group-body', x_expand: true});
-        const line = box(false, {style_class: 'headroom-group-line', x_expand: true});
-        this._title = label(title, 'headroom-group-title', {x_expand: true});
-        line.add_child(this._title);
-        this._meta = label('', 'headroom-meta');
-        line.add_child(aside ?? this._meta);
-        this.body.add_child(line);
-        this.actor.add_child(this.body);
+/** A tab that says something by itself: a name over its latest number. */
+class Tab {
+    constructor(onSelect) {
+        this.actor = new St.Button({
+            style_class: 'headroom-tab', can_focus: true, x_expand: true, visible: false,
+            accessible_role: Atk.Role.PAGE_TAB,
+        });
+        this.actor.connect('clicked', onSelect);
+        const lines = box(true, {style_class: 'headroom-tab-lines', x_expand: true});
+        this._name = label('', 'headroom-tab-name');
+        this._value = label('', 'headroom-tab-value');
+        for (const l of [this._name, this._value]) {
+            l.clutter_text.ellipsize = Pango.EllipsizeMode.END;
+            lines.add_child(l);
+        }
+        this.actor.set_child(lines);
+        this.pane = box(true, {x_expand: true, visible: false});
     }
 
-    set meta(text) {
-        this._meta.text = text;
+    /**
+     * @param {string} name what the number is
+     * @param {string} value the number, or a word or two
+     * @param {object} [tone]
+     * @param {number|null} [tone.percent] colors the value like a limit this full
+     * @param {boolean} [tone.attention] colors the value because Claude needs the user
+     */
+    update(name, value, {percent = null, attention = false} = {}) {
+        this._name.text = name;
+        this._value.text = value;
+        this.actor.accessible_name = `${name}, ${value}`;
+        setSeverity(this._value, percent);
+        if (attention)
+            this._value.add_style_class_name('headroom-attention');
+        else
+            this._value.remove_style_class_name('headroom-attention');
     }
 
-    set ruled(on) {
-        this._rule.visible = on;
+    set selected(on) {
+        if (on) {
+            this.actor.add_style_class_name('headroom-tab-selected');
+            this.actor.add_accessible_state(Atk.StateType.SELECTED);
+        } else {
+            this.actor.remove_style_class_name('headroom-tab-selected');
+            this.actor.remove_accessible_state(Atk.StateType.SELECTED);
+        }
+        this.pane.visible = on;
     }
 }
 
@@ -190,9 +217,8 @@ class ProjectRow {
 }
 
 /**
- * One Claude Code session: its mark and folder, then its state and time. A
- * cache about to expire is worth a second line; the rest is in the details.
- * A button while there is a window to bring forward.
+ * One Claude Code session: its mark and folder, then its state and time, over
+ * what it carries. A button while there is a window to bring forward.
  */
 class ActivityRow {
     constructor(onActivate) {
@@ -223,8 +249,9 @@ class ActivityRow {
         this._state.text = state;
         this._time.text = time;
         this._time.visible = Boolean(time);
-        this._note.visible = note.warn;
-        this._note.text = capitalize(note.cache);
+        this._note.visible = Boolean(note.text);
+        this._note.text = [note.text, note.cache].filter(Boolean).join(', ');
+        this._note.style_class = `headroom-activity-note${note.warn ? ' headroom-warning' : ''}`;
         this._window = window;
         this.actor.reactive = Boolean(window);
         this.actor.can_focus = Boolean(window);
@@ -236,24 +263,31 @@ class ActivityRow {
     }
 }
 
-/** One limit: name, meter, value. */
+/** One limit: name, meter, value, and a line below when there is more to say. */
 class LimitRow {
     constructor(name) {
-        this.actor = box(false, {style_class: 'headroom-limit-row', x_expand: true});
+        this.actor = box(true, {style_class: 'headroom-limit-noted', x_expand: true});
+        const line = box(false, {style_class: 'headroom-limit-row', x_expand: true});
         // Long names are cut short rather than push the meters out of line.
         this._name = label(name, 'headroom-limit-name');
         this._name.clutter_text.ellipsize = Pango.EllipsizeMode.END;
         this.meter = new Meter(METER_WIDTH, 6);
         this._value = label('', 'headroom-limit-value', {x_align: Clutter.ActorAlign.END, x_expand: true});
-        this.actor.add_child(this._name);
-        this.actor.add_child(this.meter);
-        this.actor.add_child(this._value);
+        line.add_child(this._name);
+        line.add_child(this.meter);
+        line.add_child(this._value);
+        this._note = label('', 'headroom-limit-note');
+        this.actor.add_child(line);
+        this.actor.add_child(this._note);
     }
 
-    update({name, percent, elapsed, text, colors}) {
+    update({name, percent, elapsed, text, note = '', colors}) {
         if (name)
             this._name.text = name;
         this._value.text = text;
+        this._note.text = note;
+        this._note.visible = Boolean(note);
+        this._note.style_class = `headroom-limit-note${colors ? ' headroom-warning' : ''}`;
         this.meter.setWidth(text.length > 14 ? SHORT_METER_WIDTH : METER_WIDTH);
         this.meter.set(percent / 100, elapsed);
         setSeverity(this.meter.fill, colors ? percent : null);
@@ -372,7 +406,7 @@ class HeadroomIndicator extends PanelMenu.Button {
                 this._render(false);
                 this._playOpenAnimation();
             } else {
-                this._showPage(false);
+                this._selectTab(TABS[0]);
             }
         });
 
@@ -478,11 +512,6 @@ class HeadroomIndicator extends PanelMenu.Button {
         // so it is not styled as an inactive row.
         const card = box(true, {style_class: 'headroom-card', x_expand: true});
         this.menu.box.add_child(card);
-        this._card = card;
-        // Two pages, one shown at a time: what to know at a glance, and the rest.
-        const main = box(true, {x_expand: true});
-        card.add_child(main);
-        this._mainPage = main;
 
         // Header
         const header = box(false, {style_class: 'headroom-header'});
@@ -496,7 +525,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         const prefsButton = new IconButton('emblem-system-symbolic', 'Preferences');
         prefsButton.connect('clicked', () => this._openPreferences());
         header.add_child(prefsButton);
-        main.add_child(header);
+        card.add_child(header);
 
         // Shown while Claude's status page reports a problem.
         this._statusBox = box(false, {style_class: 'headroom-status', visible: false});
@@ -514,18 +543,18 @@ class HeadroomIndicator extends PanelMenu.Button {
         });
         statusLink.connect('clicked', () => this._openPage(STATUS_PAGE));
         this._statusBox.add_child(statusLink);
-        main.add_child(this._statusBox);
+        card.add_child(this._statusBox);
 
         // Shown when the numbers below are an old reading.
         this._notice = box(false, {style_class: 'headroom-notice'});
         this._notice.add_child(new St.Icon({icon_name: 'network-offline-symbolic', style_class: 'headroom-notice-icon', y_align: Clutter.ActorAlign.CENTER}));
         this._noticeText = label('', 'headroom-notice-text');
         this._notice.add_child(this._noticeText);
-        main.add_child(this._notice);
+        card.add_child(this._notice);
 
         // The primary block: the hero and its history chart belong together.
         this._primary = box(true, {style_class: 'headroom-primary'});
-        main.add_child(this._primary);
+        card.add_child(this._primary);
 
         // Hero: the window that matters most right now.
         this._hero = box(false, {style_class: 'headroom-hero'});
@@ -573,18 +602,6 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._historyBox.add_child(historyCaption);
         this._primary.add_child(this._historyBox);
 
-        // The other limits: the tightest weekly one, and extra usage.
-        this._limits = box(true, {style_class: 'headroom-limits', visible: false});
-        this._weekRow = new LimitRow('Week');
-        this._week = box(true, {style_class: 'headroom-limit-noted'});
-        this._week.add_child(this._weekRow.actor);
-        this._weekNote = label('', 'headroom-limit-note');
-        this._week.add_child(this._weekNote);
-        this._limits.add_child(this._week);
-        this._extraRow = new LimitRow('Extra usage');
-        this._limits.add_child(this._extraRow.actor);
-        this._primary.add_child(this._limits);
-
         // Message state: not signed in, offline, first load.
         this._message = box(true, {style_class: 'headroom-message', x_expand: true});
         this._messageBadge = new St.Bin({style_class: 'headroom-message-badge', x_align: Clutter.ActorAlign.CENTER});
@@ -605,15 +622,12 @@ class HeadroomIndicator extends PanelMenu.Button {
         this._message.add_child(this._messageBody);
         this._message.add_child(this._messageDetail);
         this._message.add_child(this._messageButton);
-        main.add_child(this._message);
+        card.add_child(this._message);
 
-        this._buildActivity(main);
-
-        this._buildActivityOffer(main);
-        this._buildMore(main);
+        this._buildTabs(card);
 
         // Footer
-        main.add_child(rule());
+        card.add_child(rule());
         const footer = box(false, {style_class: 'headroom-footer'});
         this._statusDot = new St.Widget({style_class: 'headroom-status-dot', y_align: Clutter.ActorAlign.CENTER});
         this._footerText = label('', 'headroom-footer-text');
@@ -624,9 +638,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         const link = new St.Button({style_class: 'headroom-link', label: 'Usage page ↗', accessible_name: 'Open the usage page', can_focus: true});
         link.connect('clicked', () => this._openPage(USAGE_PAGE));
         footer.add_child(link);
-        main.add_child(footer);
-
-        this._buildDetails(card);
+        card.add_child(footer);
     }
 
     _openPage(uri) {
@@ -634,10 +646,53 @@ class HeadroomIndicator extends PanelMenu.Button {
         Gio.AppInfo.launch_default_for_uri_async(uri, null, null, null);
     }
 
-    /** Open Claude Code sessions, always listed. */
+    /** The part below the chart: one tab at a time, each with its number always in view. */
+    _buildTabs(card) {
+        this._tabStrip = box(false, {
+            style_class: 'headroom-tabs', x_expand: true, accessible_role: Atk.Role.PAGE_TAB_LIST,
+        });
+        this._tabStrip.layout_manager.homogeneous = true;
+        card.add_child(this._tabStrip);
+        this._tabs = new Map();
+        this._tab = TABS[0];
+        for (const key of TABS) {
+            const tab = new Tab(() => this._selectTab(key));
+            this._tabs.set(key, tab);
+            this._tabStrip.add_child(tab.actor);
+            card.add_child(tab.pane);
+        }
+        this._buildActivity(this._tabs.get('sessions').pane);
+        this._buildActivityOffer(this._tabs.get('sessions').pane);
+        this._buildLimits(this._tabs.get('limits').pane);
+        this._buildLocal(this._tabs.get('tokens').pane);
+        this._syncTabs();
+    }
+
+    _selectTab(key) {
+        if (key === this._tab)
+            return;
+        this._tab = key;
+        this._syncTabs();
+        const {pane} = this._tabs.get(key);
+        pane.remove_all_transitions();
+        pane.opacity = 255;
+        if (!pane.mapped)
+            return;
+        pane.opacity = 0;
+        pane.ease({opacity: 255, duration: TAB_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
+    }
+
+    /** Shows the chosen tab, or the first one while that has nothing to show. */
+    _syncTabs() {
+        const shown = TABS.filter(key => this._tabs.get(key).actor.visible);
+        const selected = shown.includes(this._tab) ? this._tab : shown[0];
+        for (const [key, tab] of this._tabs)
+            tab.selected = key === selected;
+        this._tabStrip.visible = shown.length > 0;
+    }
+
+    /** Open Claude Code sessions. */
     _buildActivity(page) {
-        this._activity = box(true, {visible: false});
-        this._activity.add_child(rule());
         const list = box(true, {style_class: 'headroom-activity', x_expand: true});
         this._activityRows = [];
         for (let i = 0; i < ACTIVITY_ROWS; i++) {
@@ -652,14 +707,12 @@ class HeadroomIndicator extends PanelMenu.Button {
         }
         this._activityNote = label('', 'headroom-empty');
         list.add_child(this._activityNote);
-        this._activity.add_child(list);
-        page.add_child(this._activity);
+        this._activity = list;
+        page.add_child(list);
     }
 
     /** One line in place of the sessions, until activity is on or it is closed. */
     _buildActivityOffer(page) {
-        this._activityOffer = box(true, {visible: false});
-        this._activityOffer.add_child(rule());
         const line = box(false, {style_class: 'headroom-activity-offer', x_expand: true});
         const text = box(true, {x_expand: true, y_align: Clutter.ActorAlign.CENTER});
         text.add_child(label('See what Claude is doing', 'headroom-activity-offer-title'));
@@ -671,60 +724,31 @@ class HeadroomIndicator extends PanelMenu.Button {
         const dismiss = new IconButton('window-close-symbolic', 'Don’t show this again');
         dismiss.connect('clicked', () => this._settings.set_boolean('activity-offer', false));
         line.add_child(dismiss);
-        this._activityOffer.add_child(line);
-        page.add_child(this._activityOffer);
+        this._activityOffer = line;
+        page.add_child(line);
     }
 
-    /** The line that leads to the details page. */
-    _buildMore(page) {
-        this._more = box(true, {visible: false});
-        this._more.add_child(rule());
-        this._moreButton = new St.Button({style_class: 'headroom-more', can_focus: true, x_expand: true});
-        this._moreButton.connect('clicked', () => this._showPage(true));
-        const line = box(false, {style_class: 'headroom-more-line', x_expand: true});
-        this._moreText = label('', 'headroom-more-text');
-        this._moreMeta = label('', 'headroom-meta', {x_expand: true});
-        line.add_child(this._moreText);
-        line.add_child(this._moreMeta);
-        line.add_child(new St.Icon({
-            icon_name: 'go-next-symbolic', style_class: 'headroom-more-chevron', y_align: Clutter.ActorAlign.CENTER,
-        }));
-        this._moreButton.set_child(line);
-        this._more.add_child(this._moreButton);
-        page.add_child(this._more);
-    }
-
-    /** The second page: every weekly limit, tokens, and what sessions carry. */
-    _buildDetails(card) {
-        const page = box(true, {x_expand: true, visible: false});
-        this._detailsPage = page;
-        const header = box(false, {style_class: 'headroom-details-header'});
-        this._backButton = new IconButton('go-previous-symbolic', 'Back');
-        this._backButton.connect('clicked', () => this._showPage(false));
-        header.add_child(this._backButton);
-        header.add_child(label('Usage details', 'headroom-wordmark'));
-        page.add_child(header);
-
-        this._weekly = new DetailGroup('Weekly limits');
+    /** Every weekly limit, and extra usage. */
+    _buildLimits(page) {
+        const body = box(true, {style_class: 'headroom-pane-body', x_expand: true});
+        this._weekTitle = box(false, {style_class: 'headroom-pane-title', x_expand: true});
+        this._weekTitle.add_child(label('This week', 'headroom-pane-heading', {x_expand: true}));
+        this._weekReset = label('', 'headroom-meta');
+        this._weekTitle.add_child(this._weekReset);
+        body.add_child(this._weekTitle);
         this._weeklyRows = box(true, {style_class: 'headroom-rows'});
-        this._weekly.body.add_child(this._weeklyRows);
-        this._weekly.body.add_child(label('Marks show how much of the week has passed', 'headroom-meta'));
-
-        this._buildLocal();
-
-        this._context = new DetailGroup('Session context');
-        this._contextRows = this._activityRows.map(() => new TextRow());
-        for (const row of this._contextRows)
-            this._context.body.add_child(row.actor);
-
-        this._groups = [this._weekly, this._local, this._context];
-        for (const group of this._groups)
-            page.add_child(group.actor);
-        card.add_child(page);
+        body.add_child(this._weeklyRows);
+        this._extraRow = new LimitRow('Extra usage');
+        body.add_child(this._extraRow.actor);
+        page.add_child(body);
     }
 
     /** Claude Code usage read from the logs on this computer. */
-    _buildLocal() {
+    _buildLocal(page) {
+        const body = box(true, {style_class: 'headroom-pane-body', x_expand: true});
+        const title = box(false, {style_class: 'headroom-pane-title', x_expand: true});
+        this._localTitle = label('', 'headroom-pane-heading', {x_expand: true});
+        title.add_child(this._localTitle);
         const toggle = box(false, {style_class: 'headroom-segmented', y_align: Clutter.ActorAlign.CENTER});
         this._rangeButtons = new Map();
         for (const [value, text] of LOCAL_RANGES) {
@@ -733,13 +757,14 @@ class HeadroomIndicator extends PanelMenu.Button {
             toggle.add_child(button);
             this._rangeButtons.set(value, button);
         }
-        this._local = new DetailGroup('Tokens', toggle);
+        title.add_child(toggle);
+        body.add_child(title);
         // The busiest projects, then the rest as one more row.
         this._projectRows = [];
         for (let i = 0; i <= LOCAL_PROJECTS; i++) {
             const row = new ProjectRow();
             this._projectRows.push(row);
-            this._local.body.add_child(row.actor);
+            body.add_child(row.actor);
         }
         this._modelBox = box(true, {style_class: 'headroom-models', x_expand: true});
         this._modelRows = [];
@@ -748,47 +773,8 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._modelRows.push(row);
             this._modelBox.add_child(row.actor);
         }
-        this._local.body.add_child(this._modelBox);
-        this._localEmpty = label('', 'headroom-empty');
-        this._local.body.add_child(this._localEmpty);
-        this._localCost = label('', 'headroom-meta');
-        this._local.body.add_child(this._localCost);
-    }
-
-    /** Shows the details page, or the main one. */
-    _showPage(details) {
-        if (this._detailsPage.visible === details)
-            return;
-        const [from, to] = details ? [this._mainPage, this._detailsPage] : [this._detailsPage, this._mainPage];
-        // Whoever got here by keyboard goes on from the same place.
-        const focus = global.stage.get_key_focus();
-        const keyboard = Boolean(focus && from.contains(focus));
-        from.visible = false;
-        to.visible = true;
-        to.remove_all_transitions();
-        to.opacity = 255;
-        if (!this._card.mapped)
-            return;
-        to.opacity = 0;
-        to.ease({opacity: 255, duration: PAGE_MS, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
-        if (keyboard)
-            (details ? this._backButton : this._moreButton).grab_key_focus();
-    }
-
-    /** Leads to the details while there are any, and draws lines between them. */
-    _syncDetails() {
-        let any = false;
-        for (const group of this._groups) {
-            group.ruled = any;
-            any ||= group.actor.visible;
-        }
-        this._more.visible = any;
-        if (!any)
-            this._showPage(false);
-        const [text, meta] = this._local.actor.visible ? this._localSummary : ['Usage details', ''];
-        this._moreText.text = text;
-        this._moreMeta.text = meta;
-        this._moreButton.accessible_name = [text, meta, meta ? 'Usage details' : ''].filter(Boolean).join(', ');
+        body.add_child(this._modelBox);
+        page.add_child(body);
     }
 
     _openPreferences() {
@@ -1186,9 +1172,8 @@ class HeadroomIndicator extends PanelMenu.Button {
         const message = this._messageFor(primary);
         this._message.visible = Boolean(message);
         this._primary.visible = !message;
-        if (message)
-            this._weekly.actor.visible = false;
         if (message) {
+            this._tabs.get('limits').actor.visible = false;
             this._messageIcon.icon_name = message.icon;
             this._messageBadge.style_class = `headroom-message-badge headroom-tone-${message.tone ?? 'accent'}`;
             this._messageTitle.text = message.title;
@@ -1216,6 +1201,7 @@ class HeadroomIndicator extends PanelMenu.Button {
                 : 'Offline. Showing your last reading';
         }
         this._primary.opacity = stale ? 160 : 255;
+        this._tabs.get('limits').pane.get_first_child().opacity = stale ? 160 : 255;
 
         // Footer
         this._statusDot.visible = Boolean(this._error);
@@ -1289,26 +1275,31 @@ class HeadroomIndicator extends PanelMenu.Button {
 
         this._activity.visible = enabled;
         this._activityOffer.visible = !enabled && this._settings.get_boolean('activity-offer');
+        const tab = this._tabs.get('sessions');
+        tab.actor.visible = enabled || this._activityOffer.visible;
+        const waiting = rows.filter(r => r.kind === 'attention').length;
+        if (!enabled)
+            tab.update('Sessions', 'Off');
+        else if (waiting)
+            tab.update('Sessions', `${waiting} need${waiting === 1 ? 's' : ''} you`, {attention: true});
+        else
+            tab.update('Sessions', rows.length ? `${rows.length} open` : 'None open');
         if (enabled) {
             const windows = this.menu.isOpen ? this._windows() : [];
             this._activityRows.forEach((row, i) => {
                 row.actor.visible = i < rows.length;
-                this._contextRows[i].actor.visible = false;
                 if (!rows[i])
                     return;
                 const session = this._sessions.find(s => s.id === rows[i].id);
                 const window = sessionWindow(this._activityStore.processes(session), folderName(session.cwd), windows)?.window ?? null;
                 const note = contextNote(session.context, rows[i].kind, now);
                 row.update(rows[i], motion, note, window);
-                this._contextRows[i].actor.visible = Boolean(note.text);
-                this._contextRows[i].update(rows[i].name, [note.text, note.cache].filter(Boolean).join(' · '));
             });
             const more = rows.length - ACTIVITY_ROWS;
             this._activityNote.visible = !rows.length || more > 0;
             this._activityNote.text = rows.length ? `and ${more} more` : 'No open sessions';
         }
-        this._context.actor.visible = enabled && this._contextRows.some((r, i) => i < rows.length && r.actor.visible);
-        this._syncDetails();
+        this._syncTabs();
 
         // Timers only need to move while one is on show.
         if (this._activityTickId)
@@ -1329,14 +1320,15 @@ class HeadroomIndicator extends PanelMenu.Button {
         if (!this._settings)
             return;
         const ledger = this._localLedger;
+        const tab = this._tabs.get('tokens');
         // Without any Claude Code use this week, there is nothing to show.
         const enabled = this._settings.get_boolean('local-analytics');
         if (!enabled || !ledger || ledger.size === 0) {
-            this._local.actor.visible = false;
-            this._syncDetails();
+            tab.actor.visible = false;
+            this._syncTabs();
             return;
         }
-        this._local.actor.visible = true;
+        tab.actor.visible = true;
 
         const range = this._settings.get_string('local-analytics-range');
         for (const [value, button] of this._rangeButtons)
@@ -1344,12 +1336,12 @@ class HeadroomIndicator extends PanelMenu.Button {
 
         const s = ledger.summarize(rangeStart(range));
         const empty = s.requests === 0;
-        this._localEmpty.visible = empty;
-        this._localEmpty.text = range === 'today' ? 'No Claude Code use yet today' : 'No Claude Code use this week';
-        const tokens = formatTokens(s.tokens);
-        this._localSummary = range === 'today'
-            ? [empty ? 'No tokens yet' : `${tokens} tokens`, 'today']
-            : [empty ? 'No tokens' : `${tokens} tokens`, 'in 7 days'];
+        tab.update(range === 'today' ? 'Tokens today' : 'Tokens, 7 days', empty ? 'None' : formatTokens(s.tokens));
+        // The cost is what the same use would have been worth at API prices.
+        if (empty)
+            this._localTitle.text = range === 'today' ? 'No Claude Code use yet today' : 'No Claude Code use this week';
+        else
+            this._localTitle.text = s.cost > 0 ? `Worth ${s.unpriced ? 'at least' : 'about'} ${formatCost(s.cost)}` : 'By project';
 
         const shown = s.projects.slice(0, LOCAL_PROJECTS);
         const rest = s.projects.slice(LOCAL_PROJECTS);
@@ -1370,9 +1362,7 @@ class HeadroomIndicator extends PanelMenu.Button {
             if (m)
                 row.update(m.label, formatTokens(m.tokens));
         });
-        this._localCost.visible = s.cost > 0;
-        this._localCost.text = `Worth ${s.unpriced ? 'at least' : 'about'} ${formatCost(s.cost)} at API prices`;
-        this._syncDetails();
+        this._syncTabs();
     }
 
     _messageFor(primary) {
@@ -1454,7 +1444,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         if (primary.key === 'monthly') {
             const {used, limit, currency} = this._result.usage.extra;
             const left = formatMoneyCompact(Math.max(0, limit - used), currency);
-            // Without the time, which doesn't always fit here. The details have it.
+            // Without the time, which doesn't fit here. It shows once the limit is reached.
             const resets = this._formatResetDate(primary.resetsAt, false);
             if (state === 'limited') {
                 detail = `Resets ${this._formatResetDate(primary.resetsAt)}`;
@@ -1524,7 +1514,7 @@ class HeadroomIndicator extends PanelMenu.Button {
         setSeverity(this._sparkline, colors ? primary.percent : 0);
     }
 
-    /** The limits besides the hero's: the tightest on the main page, all of them in the details. */
+    /** The limits besides the hero's. The tab names the tightest one, and the rest are in it. */
     _renderLimits(usage, primary, {showRemaining, colors}) {
         const limits = [];
         // Skip the total when the hero already shows it.
@@ -1540,20 +1530,13 @@ class HeadroomIndicator extends PanelMenu.Button {
         });
 
         const tightest = tightestWeekly(limits);
-        this._week.visible = Boolean(tightest);
-        this._weekNote.visible = Boolean(tightest?.runsOutAt);
-        if (tightest) {
-            this._weekRow.update({name: tightest.key === 'all' ? 'Week' : `Week, ${tightest.name}`, ...fields(tightest)});
-            if (tightest.runsOutAt)
-                this._weekNote.text = this._shortfallText(tightest);
-            this._weekNote.style_class = `headroom-limit-note${colors ? ' headroom-warning' : ''}`;
-        }
-
-        this._weekly.actor.visible = limits.length > 0;
+        this._weekTitle.visible = this._weeklyRows.visible = limits.length > 0;
         const resetsAt = limits.find(l => l.resetsAt)?.resetsAt;
-        this._weekly.meta = resetsAt ? `Resets ${this._formatClock(resetsAt)}` : '';
-        for (const limit of limits)
-            this._limitRow(limit.key, limit.name).update({name: limit.name, ...fields(limit)});
+        this._weekReset.text = resetsAt ? `Resets ${this._formatClock(resetsAt)}` : '';
+        for (const limit of limits) {
+            const note = tightest.runsOutAt && limit.key === tightest.key ? this._shortfallText(tightest) : '';
+            this._limitRow(limit.key, limit.name).update({name: limit.name, note, ...fields(limit)});
+        }
         for (const [key, row] of this._limitRows)
             row.actor.visible = limits.some(l => l.key === key);
 
@@ -1570,7 +1553,19 @@ class HeadroomIndicator extends PanelMenu.Button {
             this._extraRow.update({percent: limit ? (used / limit) * 100 : 0, elapsed: null, text, colors});
             this._extraRow.meter.visible = Boolean(limit);
         }
-        this._limits.visible = Boolean(tightest || extra);
+
+        const tab = this._tabs.get('limits');
+        tab.actor.visible = Boolean(tightest || extra);
+        // Quiet until the limit runs high, or will run out before it resets.
+        const tone = percent => ({percent: colors && percent >= 75 ? percent : null});
+        if (tightest) {
+            const {key, name, percent, runsOutAt} = tightest;
+            tab.update(key === 'all' ? 'Week' : `Week, ${name}`, fields(tightest).text,
+                tone(runsOutAt ? Math.max(75, percent) : percent));
+        } else if (extra) {
+            const {used, limit, currency} = extra;
+            tab.update('Extra usage', formatMoneyCompact(used, currency), tone(limit ? (used / limit) * 100 : 0));
+        }
     }
 
     /** When a weekly limit runs out, against when it resets. */
@@ -1593,16 +1588,12 @@ class HeadroomIndicator extends PanelMenu.Button {
         // unmapped actor jumps straight to the end).
         const target = this._heroRing.value;
         this._heroRing.setValue(0, false);
-        const meters = [this._weekRow, this._extraRow].map(row => row.meter);
-        const widths = meters.map(m => m.fill.width);
-        meters.forEach(m => (m.fill.width = 0));
 
         if (this._openAnimId)
             GLib.source_remove(this._openAnimId);
         this._openAnimId = GLib.idle_add(GLib.PRIORITY_DEFAULT_IDLE, () => {
             this._openAnimId = 0;
             this._heroRing.setValue(target, true);
-            meters.forEach((m, i) => m.easeFillTo(widths[i]));
             return GLib.SOURCE_REMOVE;
         });
     }

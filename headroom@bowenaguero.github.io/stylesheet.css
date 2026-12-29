@@ -190,7 +190,7 @@
 .headroom-icon-button:focus,
 .headroom-message-button:focus,
 .headroom-segment:focus,
-.headroom-more:focus,
+.headroom-tab:focus,
 .headroom-activity-row:focus,
 .headroom-link:focus {
   box-shadow: 0 0 0 2px #006efe;
@@ -392,9 +392,55 @@
   background-color: #cccccc;
 }
 
-/* The limits besides the hero's */
+/* Tabs: a line, a name, and its number, always in view */
 
-.headroom-limits { spacing: 10px; }
+.headroom-tabs {
+  spacing: 12px;
+  padding: 0 16px;
+}
+
+.headroom-tab {
+  padding: 8px 0;
+  border-top: 2px solid #2e2e2e;
+  transition-duration: 150ms;
+}
+
+.headroom-tab:hover { border-color: #8f8f8f; }
+.headroom-tab-selected, .headroom-tab-selected:hover { border-color: #ededed; }
+
+.headroom-tab-lines { spacing: 2px; }
+
+.headroom-tab-name {
+  font-size: 0.86em;
+  color: #a0a0a0;
+}
+
+.headroom-tab-selected .headroom-tab-name { color: #ededed; }
+
+.headroom-tab-value {
+  font-size: 1.14em;
+  font-weight: 600;
+  letter-spacing: -0.16px;
+  font-feature-settings: "tnum";
+}
+
+.headroom-tab-value.headroom-warn,
+.headroom-tab-value.headroom-high { color: #ff9300; }
+.headroom-tab-value.headroom-critical { color: #ff565f; }
+.headroom-tab-value.headroom-attention { color: #52a8ff; }
+
+/* What the open tab shows */
+
+.headroom-pane-body {
+  spacing: 10px;
+  padding: 4px 16px 14px 16px;
+}
+
+/* As tall with words beside it as with the period's control. */
+.headroom-pane-title { min-height: 28px; }
+.headroom-pane-heading { font-size: 0.93em; }
+
+/* The limits besides the hero's */
 
 .headroom-limit-row { spacing: 12px; }
 
@@ -448,7 +494,7 @@
 /* Rows reach past the text on both sides, for the hover color. */
 .headroom-activity {
   spacing: 2px;
-  padding: 8px;
+  padding: 2px 8px 8px 8px;
 }
 
 .headroom-activity .headroom-empty { padding: 4px 8px; }
@@ -469,8 +515,10 @@
   padding-left: 24px;
   font-size: 0.86em;
   font-feature-settings: "tnum";
-  color: #ff9300;
+  color: #a0a0a0;
 }
+
+.headroom-activity-note.headroom-warning { color: #ff9300; }
 
 .headroom-activity-name {
   font-size: 0.93em;
@@ -494,44 +542,10 @@
 
 .headroom-activity-offer {
   spacing: 4px;
-  padding: 12px 8px 12px 16px;
+  padding: 4px 8px 12px 16px;
 }
 
 .headroom-activity-offer-title { font-size: 0.93em; }
-
-/* The line that leads to the details page */
-
-.headroom-more {
-  margin: 4px 8px;
-  padding: 8px;
-  border-radius: 6px;
-  transition-duration: 150ms;
-}
-
-.headroom-more:hover { background-color: #1a1a1a; }
-.headroom-more:active { background-color: #1f1f1f; }
-
-.headroom-more-line { spacing: 8px; }
-.headroom-more-text { font-size: 0.93em; }
-
-.headroom-more-chevron {
-  icon-size: 12px;
-  color: #a0a0a0;
-}
-
-/* The details page */
-
-.headroom-details-header {
-  spacing: 4px;
-  padding: 12px 12px 4px 8px;
-}
-
-.headroom-group-body {
-  spacing: 10px;
-  padding: 12px 16px 14px 16px;
-}
-
-.headroom-group-title { font-size: 0.93em; font-weight: 600; }
 
 .headroom-rows { spacing: 10px; }
 
@@ -617,7 +631,8 @@
 .headroom-light .headroom-message-badge,
 .headroom-light .headroom-message-body,
 .headroom-light .headroom-message-detail,
-.headroom-light .headroom-more-chevron,
+.headroom-light .headroom-tab-name,
+.headroom-light .headroom-activity-note,
 .headroom-light .headroom-limit-note,
 .headroom-light .headroom-footer-text,
 .headroom-light .headroom-icon-button,
@@ -629,7 +644,7 @@
 .headroom-light .headroom-icon-button:focus,
 .headroom-light .headroom-message-button:focus,
 .headroom-light .headroom-segment:focus,
-.headroom-light .headroom-more:focus,
+.headroom-light .headroom-tab:focus,
 .headroom-light .headroom-activity-row:focus,
 .headroom-light .headroom-link:focus { box-shadow: 0 0 0 2px #006bff; }
 
@@ -674,10 +689,17 @@
 .headroom-light .headroom-activity-attention .headroom-activity-state { color: #0068d6; }
 
 .headroom-light .headroom-limit-note.headroom-warning,
-.headroom-light .headroom-activity-note { color: #aa4d00; }
-.headroom-light .headroom-more:hover,
+.headroom-light .headroom-activity-note.headroom-warning,
+.headroom-light .headroom-tab-value.headroom-warn,
+.headroom-light .headroom-tab-value.headroom-high { color: #aa4d00; }
+.headroom-light .headroom-tab-value.headroom-critical { color: #d8001b; }
+.headroom-light .headroom-tab-value.headroom-attention { color: #0068d6; }
+.headroom-light .headroom-tab { border-color: #eaeaea; }
+.headroom-light .headroom-tab:hover { border-color: #8f8f8f; }
+.headroom-light .headroom-tab-selected,
+.headroom-light .headroom-tab-selected:hover { border-color: #171717; }
+.headroom-light .headroom-tab-selected .headroom-tab-name { color: #171717; }
 .headroom-light .headroom-activity-row:hover { background-color: #f2f2f2; }
-.headroom-light .headroom-more:active,
 .headroom-light .headroom-activity-row:active { background-color: #ebebeb; }
 .headroom-light .headroom-status { border-color: #eaeaea; background-color: #fafafa; }
 

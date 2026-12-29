@@ -17,7 +17,7 @@ and get a heads-up before you run out.
 
 <br>
 
-<img src="docs/menu.png" alt="Headroom's menu open from the top bar, where Claude Code shows as editing for 1 minute 12 seconds next to an amber ring at 78%: the 5-hour limit runs out in about 31 minutes at your current pace and resets in 2 hours 12 minutes, with a chart of the session so far, then Opus at 76% of its weekly limit and due to run out before it resets, $12.40 of $50 extra usage, 2 open sessions, one of them editing in web-app, and 22.1M tokens used today" width="376">
+<img src="docs/menu.png" alt="Headroom's menu open from the top bar, where Claude Code shows as editing for 1 minute 12 seconds next to an amber ring at 78%: the 5-hour limit runs out in about 31 minutes at your current pace and resets in 2 hours 12 minutes, with a chart of the session so far, then three tabs that read Sessions: 2 open, Week, Opus: 76% in amber, and Tokens today: 22.1M. The sessions tab is open, with one session editing in web-app and one done in docs, each with the context it carries" width="376">
 
 </div>
 
@@ -44,7 +44,7 @@ Your current session usage (or weekly usage on plans without a 5-hour window, or
 <td width="50%" valign="top">
 
 **Every limit in one menu**<br>
-A large ring for the current session, then the weekly limit closest to running out, extra usage and every open session, all in view. One line leads to the rest: each per-model limit your plan has, and tokens by project and model. On a plan with only a monthly spend limit, it shows the money left and how much you can spend a day to last the month.
+A large ring for the current session, over three tabs: your open sessions, your weekly limits and your tokens. Each tab shows its latest number, so you see the weekly limit closest to running out, or a session that needs you, whichever tab is open. Inside are every per-model limit your plan has, extra usage, and tokens by project and model with what they'd be worth at API prices. On a plan with only a monthly spend limit, it shows the money left and how much you can spend a day to last the month.
 
 </td>
 </tr>
@@ -130,7 +130,7 @@ Next to the ring, see when Claude Code is thinking, editing, running a command o
 <td valign="top">
 
 **Every session at a glance**<br>
-The menu says when a session's prompt cache is about to expire, so you can reply before it has to be read in again at full price. The details show how much context each one carries, like *148K context · cache lasts 42m*. Click a session to bring its window forward.
+The menu says when a session's prompt cache is about to expire, so you can reply before it has to be read in again at full price. It also shows how much context each one carries, like *61K context, cache lasts 42m*. Click a session to bring its window forward.
 
 </td>
 <td valign="top">
@@ -150,9 +150,12 @@ Turn on **Week inside the ring** to draw the weekly limit as a second ring insid
 </tr>
 </table>
 
-The line with your tokens opens the details:
+The other two tabs hold your limits and your tokens:
 
-<p align="center"><img src="docs/menu-details.png" alt="The menu's details page: the weekly limits for all models, Fable and Opus with marks for how much of the week has passed, today's tokens by project and model, and the context one session carries" width="376"></p>
+<p align="center">
+<img src="docs/menu-limits.png" alt="The menu with the limits tab open: all models at 46%, Fable at 61% and Opus at 76% with marks for how much of the week has passed, a note that Opus runs out before it resets, and $12.40 of $50 extra usage" width="376" align="top">
+<img src="docs/menu-tokens.png" alt="The menu with the tokens tab open: today's tokens are worth about $23.65, listed by project and by model" width="376" align="top">
+</p>
 
 ## Requirements
 
