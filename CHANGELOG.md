@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/bowenaguero/headroom/compare/v0.7.0...v0.8.0) (2026-12-29)
+
+
+### Added
+
+* **menu:** put sessions, limits and tokens in tabs that show their numbers ([#38](https://github.com/bowenaguero/headroom/issues/38)) ([0054305](https://github.com/bowenaguero/headroom/commit/005430512d7f577bf404616b0508481b510ee142))
+
 ## [0.7.0](https://github.com/bowenaguero/headroom/compare/v0.6.1...v0.7.0) (2026-12-28)
 
 
