@@ -337,12 +337,6 @@ export const Meter = GObject.registerClass({
         }
     }
 
-    /** Eases the fill to `width` pixels. */
-    easeFillTo(width) {
-        this._fill.remove_all_transitions();
-        this._fill.ease({width, duration: EASE_MS, mode: EASE_MODE});
-    }
-
     get fill() {
         return this._fill;
     }
