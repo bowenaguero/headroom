@@ -57,13 +57,13 @@ Releases are cut by [release-please](https://github.com/googleapis/release-pleas
 The **Release Please** workflow (`release-please.yml`) runs on every push to `main`:
 
 1. **Update the release pull request**: release-please reads the commits since the last release, works out the next version (`feat` is a minor bump, `fix` and `perf` a patch, and while the version is below 1.0 a breaking change is a minor bump), and opens or updates a `chore: release x.y.z` pull request that bumps `version-name` in `metadata.json` and adds the `CHANGELOG.md` entry. Its configuration is `release-please-config.json`, and `.release-please-manifest.json` holds the last released version.
-2. When that pull request is merged, release-please creates a **draft** release, and the workflow calls the Release workflow below with its tag.
+2. When that pull request is merged, release-please creates the tag and a **draft** release, and the workflow calls the Release workflow below with its tag.
 
 The **Release** workflow (`release.yml`) runs when called that way, or when a tag like `v0.3.0` is pushed by hand:
 
 1. **Check the tag**: the tag must equal `v` + `version-name` in `metadata.json`, and the commit must be on `main`.
 2. **CI**: the full CI workflow above runs against that commit.
-3. **Publish**: takes the exact zip CI tested (not a rebuild), writes `SHA256SUMS`, attests build provenance (public repositories only), attaches the files to the release, and only then publishes it. Publishing a draft is what creates the tag, so `releases/latest` (which the installer downloads from) never points at a release without its zip. The notes are the matching `CHANGELOG.md` entry, followed by install and verify instructions.
+3. **Publish**: takes the exact zip CI tested (not a rebuild), writes `SHA256SUMS`, attests build provenance (public repositories only), attaches the files to the release, and only then publishes it, so `releases/latest` (which the installer downloads from) never points at a release without its zip. The notes are the matching `CHANGELOG.md` entry, followed by install and verify instructions.
 4. **Upload to extensions.gnome.org** (optional, below).
 
 The Release workflow is called directly rather than started by the tag, because tags and releases created with a workflow's own `GITHUB_TOKEN` don't start other workflows. This also means no personal access token is needed. The one side effect is that the release pull request, opened by that same token, doesn't get CI checks of its own; the release run tests the merged commit before anything is published.
