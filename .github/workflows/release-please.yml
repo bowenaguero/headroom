@@ -4,10 +4,14 @@ name: Release Please
 # date from the Conventional Commit messages merged since the last release:
 # the next version, the CHANGELOG.md entry and version-name in metadata.json.
 #
-# Merging that pull request creates a *draft* GitHub release. The release job
-# below then runs the Release workflow, which tests and attaches the zip and
-# SHA256SUMS, and only then publishes the draft (which creates the tag). So
-# releases/latest never points at a release without its zip.
+# Merging that pull request creates the tag and a *draft* GitHub release. The
+# release job below then runs the Release workflow, which tests and attaches
+# the zip and SHA256SUMS, and only then publishes the draft. So releases/latest
+# never points at a release without its zip.
+#
+# GitHub doesn't create the tag for a draft, and release-please can't find a
+# release without its tag: it would open a pull request for the next version
+# with every old change in it. "force-tag-creation" in the config prevents that.
 on:
   push:
     branches: [main]
