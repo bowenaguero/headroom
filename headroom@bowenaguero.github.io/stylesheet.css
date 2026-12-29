@@ -392,7 +392,8 @@
   background-color: #cccccc;
 }
 
-/* Tabs: a line, a name, and its number, always in view */
+/* Tabs: a line, a name, and its number, always in view but quiet until it
+   means something */
 
 .headroom-tabs {
   spacing: 12px;
@@ -411,29 +412,29 @@
 .headroom-tab-lines { spacing: 2px; }
 
 .headroom-tab-name {
-  font-size: 0.86em;
+  font-size: 0.93em;
+  font-weight: 500;
   color: #a0a0a0;
 }
 
 .headroom-tab-selected .headroom-tab-name { color: #ededed; }
 
 .headroom-tab-value {
-  font-size: 1.14em;
-  font-weight: 600;
-  letter-spacing: -0.16px;
+  font-size: 0.86em;
   font-feature-settings: "tnum";
+  color: #a0a0a0;
 }
 
 .headroom-tab-value.headroom-warn,
-.headroom-tab-value.headroom-high { color: #ff9300; }
-.headroom-tab-value.headroom-critical { color: #ff565f; }
-.headroom-tab-value.headroom-attention { color: #52a8ff; }
+.headroom-tab-value.headroom-high { font-weight: 500; color: #ff9300; }
+.headroom-tab-value.headroom-critical { font-weight: 500; color: #ff565f; }
+.headroom-tab-value.headroom-attention { font-weight: 500; color: #52a8ff; }
 
 /* What the open tab shows */
 
 .headroom-pane-body {
   spacing: 10px;
-  padding: 4px 16px 14px 16px;
+  padding: 8px 16px 14px 16px;
 }
 
 /* As tall with words beside it as with the period's control. */
@@ -494,7 +495,7 @@
 /* Rows reach past the text on both sides, for the hover color. */
 .headroom-activity {
   spacing: 2px;
-  padding: 2px 8px 8px 8px;
+  padding: 6px 8px 8px 8px;
 }
 
 .headroom-activity .headroom-empty { padding: 4px 8px; }
@@ -542,7 +543,7 @@
 
 .headroom-activity-offer {
   spacing: 4px;
-  padding: 4px 8px 12px 16px;
+  padding: 8px 8px 12px 16px;
 }
 
 .headroom-activity-offer-title { font-size: 0.93em; }
@@ -632,6 +633,7 @@
 .headroom-light .headroom-message-body,
 .headroom-light .headroom-message-detail,
 .headroom-light .headroom-tab-name,
+.headroom-light .headroom-tab-value,
 .headroom-light .headroom-activity-note,
 .headroom-light .headroom-limit-note,
 .headroom-light .headroom-footer-text,
