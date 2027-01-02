@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/bowenaguero/headroom/compare/v0.8.0...v0.8.1) (2027-01-02)
+
+
+### Fixed
+
+* support GNOME 50 and 51 ([#41](https://github.com/bowenaguero/headroom/issues/41)) ([1fcf805](https://github.com/bowenaguero/headroom/commit/1fcf805475970060360bca38ec3d0ecadd8ff1ed))
+
 ## [0.8.0](https://github.com/bowenaguero/headroom/compare/v0.7.0...v0.8.0) (2026-12-29)
 
 
