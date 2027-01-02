@@ -11,7 +11,7 @@ The **CI** workflow (`ci.yml`) runs these jobs in parallel:
 | Lint | ESLint on all JavaScript, ShellCheck on the scripts, actionlint and zizmor on the workflows themselves. |
 | Metadata and schema | `metadata.json` is valid and acceptable to extensions.gnome.org (uuid matches the folder, `shell-version` entries are GNOME 45 or later, `version-name` format), the settings schema compiles with `--strict` and matches `settings-schema`. It also builds the GNOME test matrix from `shell-version`. |
 | Package | Builds the zip twice and fails if the bytes differ (builds are reproducible), then checks the zip holds only the expected files, every relative `import` resolves inside it, and it is under the size limit. The zip is uploaded as the `extension-zip` artifact. |
-| GNOME 45 … 49 | One job per version in `shell-version`, each in a container of a distribution that ships exactly that GNOME. Runs the unit and HTTP client tests with that GJS, then the smoke test below. |
+| GNOME 45 … 51 | One job per version in `shell-version`, each in a container of a distribution that ships exactly that GNOME. Runs the unit and HTTP client tests with that GJS, then the smoke test below. |
 | CI passed | A single summary check that is green only when all of the above are. Require this one in branch protection. |
 
 ### The GNOME Shell smoke test
