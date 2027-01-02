@@ -128,7 +128,7 @@ ext_error() {
 }
 
 # ExtensionState: 1 is ENABLED/ACTIVE, 2 is DISABLED/INACTIVE, 3 is ERROR,
-# 4 is OUT_OF_DATE (same numbers on GNOME 45 to 49).
+# 4 is OUT_OF_DATE (same numbers on GNOME 45 to 51).
 wait_for_state() {
     local want=$1 what=$2 s=
     # Early in startup the shell can briefly report a transient state, so keep

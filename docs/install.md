@@ -1,6 +1,6 @@
 # Installing Headroom
 
-Headroom runs on GNOME 45, 46, 47, 48 and 49.
+Headroom runs on GNOME 45, 46, 47, 48, 49, 50 and 51.
 
 ## One-line install
 

@@ -9,7 +9,7 @@
 See how much of your session and weekly limits you have left, when they reset,<br>
 and get a heads-up before you run out.
 
-[![GNOME Shell 45–49](https://img.shields.io/badge/GNOME%20Shell-45%E2%80%9349-4a86cf?logo=gnome&logoColor=white)](#requirements)
+[![GNOME Shell 45–51](https://img.shields.io/badge/GNOME%20Shell-45%E2%80%9351-4a86cf?logo=gnome&logoColor=white)](#requirements)
 [![License: MIT](https://img.shields.io/badge/license-MIT-2ec27e)](LICENSE)
 [![CI](https://github.com/bowenaguero/headroom/actions/workflows/ci.yml/badge.svg)](https://github.com/bowenaguero/headroom/actions/workflows/ci.yml)
 
@@ -159,7 +159,7 @@ The other two tabs hold your limits and your tokens:
 
 ## Requirements
 
-- **GNOME Shell 45, 46, 47, 48 or 49**, on Wayland or X11
+- **GNOME Shell 45, 46, 47, 48, 49, 50 or 51**, on Wayland or X11
 - **A Claude plan with usage limits**, such as Pro or Max, signed in through Claude Code or claude.ai
 - libsoup 3 and libsecret, which ship with GNOME on almost every distribution
 
@@ -437,7 +437,7 @@ gnome-extensions info headroom@bowenaguero.github.io
 gnome-extensions enable headroom@bowenaguero.github.io
 ```
 
-If it's enabled but still missing, check your GNOME version with `gnome-shell --version` (Headroom needs 45 to 49) and look for errors with:
+If it's enabled but still missing, check your GNOME version with `gnome-shell --version` (Headroom needs 45 to 51) and look for errors with:
 
 ```bash
 journalctl -f -o cat /usr/bin/gnome-shell
